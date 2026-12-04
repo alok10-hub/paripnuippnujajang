@@ -85,6 +85,7 @@
       }
       #auth-screen, #app-shell, #universal-modal, #global-loader, .swal2-container { display: none !important; }
       #print-area { display: block !important; position: static !important; width: 100% !important; background: #fff !important; }
+      #print-area img { display: inline-block !important; opacity: 1 !important; visibility: visible !important; }
       table.print-table { width: 100%; border-collapse: collapse; font-size: 11px; }
       table.print-table th, table.print-table td { border: 1px solid #333; padding: 6px 8px; text-align: left; }
       table.print-table th { background-color: #047857 !important; color: #fff !important; }
@@ -325,7 +326,7 @@
   <div id="print-area" class="hidden"></div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyaB74VaNTRKs3Ak6vWe71mQHHnIwYNQcg5lgUz_M7tGaEWIJsgBvTXesk6wEAtXKW1/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxNOJRqJlFuj-6gWGZLH-OGEo0GD214FQK697QBFu96yomFYc_GfxDOnCwcbn1hbL2A6w/exec";
 
     const STATE = {
       token: localStorage.getItem('SIMO_SESSION_TOKEN') || '',
@@ -452,17 +453,89 @@
       `;
     }
 
+    // Helper: Mengonversi seluruh <canvas> QR code menjadi <img> Base64 agar selalu muncul saat Print / Simpan PDF
+    function renderQrToImg(containerEl, text, size = 84) {
+      if (!containerEl || !text) return;
+      containerEl.innerHTML = '';
+      const tempDiv = document.createElement('div');
+      tempDiv.style.display = 'none';
+      document.body.appendChild(tempDiv);
+
+      new QRCode(tempDiv, {
+        text: text,
+        width: size,
+        height: size,
+        colorDark: '#064e3b',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      const canvas = tempDiv.querySelector('canvas');
+      const img = document.createElement('img');
+      img.alt = 'QR ' + text;
+      img.style.width = size + 'px';
+      img.style.height = size + 'px';
+      img.style.display = 'block';
+      img.style.margin = '0 auto';
+
+      if (canvas) {
+        img.src = canvas.toDataURL('image/png');
+      } else {
+        const innerImg = tempDiv.querySelector('img');
+        if (innerImg) img.src = innerImg.src;
+      }
+
+      containerEl.appendChild(img);
+      document.body.removeChild(tempDiv);
+    }
+
+    function serializeElementWithCanvases(sourceEl) {
+      if (!sourceEl) return '';
+      const clone = sourceEl.cloneNode(true);
+      const origCanvases = sourceEl.querySelectorAll('canvas');
+      const cloneCanvases = clone.querySelectorAll('canvas');
+
+      origCanvases.forEach((origCanvas, idx) => {
+        try {
+          const dataUrl = origCanvas.toDataURL('image/png');
+          const img = document.createElement('img');
+          img.src = dataUrl;
+          img.style.width = (origCanvas.width || 84) + 'px';
+          img.style.height = (origCanvas.height || 84) + 'px';
+          img.style.display = 'block';
+          img.style.margin = '0 auto';
+          if (cloneCanvases[idx] && cloneCanvases[idx].parentNode) {
+            cloneCanvases[idx].parentNode.replaceChild(img, cloneCanvases[idx]);
+          }
+        } catch (e) {}
+      });
+
+      return clone.outerHTML;
+    }
+
     function executePrint(htmlContent) {
       const area = document.getElementById('print-area');
       area.innerHTML = htmlContent;
       area.classList.remove('hidden');
-      setTimeout(() => {
-        window.print();
+
+      const imgs = Array.from(area.querySelectorAll('img'));
+      const waitImages = imgs.map(img => {
+        if (img.complete) return Promise.resolve();
+        return new Promise(res => {
+          img.onload = res;
+          img.onerror = res;
+        });
+      });
+
+      Promise.all(waitImages).then(() => {
         setTimeout(() => {
-          area.classList.add('hidden');
-          area.innerHTML = '';
-        }, 500);
-      }, 250);
+          window.print();
+          setTimeout(() => {
+            area.classList.add('hidden');
+            area.innerHTML = '';
+          }, 500);
+        }, 250);
+      });
     }
 
     function updateNotifBadge(count) {
@@ -894,7 +967,7 @@
     }
 
     // =========================================================================
-    // VIEW 1: DASHBOARD SESUAI 4 ROLE (DENGAN WIDGET NOTIFIKASI TERPUSAT)
+    // VIEW 1: DASHBOARD SESUAI 4 ROLE
     // =========================================================================
     function buildNotifDashboardWidget(notifs, unreadCount) {
       return `
@@ -2379,14 +2452,7 @@
         </div>
       `;
 
-      new QRCode(document.getElementById('qr-box-kta'), {
-        text: m.BarcodeToken,
-        width: 84,
-        height: 84,
-        colorDark: '#064e3b',
-        colorLight: '#ffffff',
-        correctLevel: QRCode.CorrectLevel.H
-      });
+      renderQrToImg(document.getElementById('qr-box-kta'), m.BarcodeToken, 84);
     }
 
     async function downloadKtaPdf() {
@@ -2402,7 +2468,7 @@
     }
 
     function printSingleKta() {
-      const ktaHtml = document.getElementById('kta-card-capture').outerHTML;
+      const ktaHtml = serializeElementWithCanvases(document.getElementById('kta-card-capture'));
       executePrint(`
         <div style="text-align:center; padding:20px;">
           <p style="font-size:11px; color:#555; margin-bottom:12px;">Gunting mengikuti garis tepi kartu KTA</p>
@@ -3459,18 +3525,14 @@
 
       list.forEach((m, idx) => {
         if (m.BarcodeToken) {
-          new QRCode(document.getElementById(`bulk-qr-${idx}`), {
-            text: m.BarcodeToken,
-            width: 82,
-            height: 82,
-            colorDark: '#064e3b'
-          });
+          renderQrToImg(document.getElementById(`bulk-qr-${idx}`), m.BarcodeToken, 82);
         }
       });
     }
 
     function printBulkBarcodes() {
-      const content = document.getElementById('bulk-barcode-grid').innerHTML;
+      const gridEl = document.getElementById('bulk-barcode-grid');
+      const content = serializeElementWithCanvases(gridEl);
       executePrint(`
         ${buildKopSurat('LEMBAR CETAK QR CODE KTA ANGGOTA')}
         <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">${content}</div>
