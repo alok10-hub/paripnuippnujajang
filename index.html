@@ -325,7 +325,7 @@
   <div id="print-area" class="hidden"></div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxNOJRqJlFuj-6gWGZLH-OGEo0GD214FQK697QBFu96yomFYc_GfxDOnCwcbn1hbL2A6w/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyaB74VaNTRKs3Ak6vWe71mQHHnIwYNQcg5lgUz_M7tGaEWIJsgBvTXesk6wEAtXKW1/exec";
 
     const STATE = {
       token: localStorage.getItem('SIMO_SESSION_TOKEN') || '',
@@ -393,12 +393,27 @@
 
     function formatTanggalOnly(val) {
       if (!val) return '-';
-      return String(val).split(' ')[0].split('T')[0];
+      const s = String(val).trim();
+      if (s.startsWith('1899-12-30') || s.startsWith('1899-12-31')) return '-';
+      return s.split(' ')[0].split('T')[0];
+    }
+
+    function formatJamOnly(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      const match = s.match(/(\d{1,2}:\d{2})/);
+      if (match) {
+        const parts = match[1].split(':');
+        return parts[0].padStart(2, '0') + ':' + parts[1];
+      }
+      return s;
     }
 
     function formatWaktuAgenda(k) {
       const tgl = formatTanggalOnly(k.TanggalMulai);
-      const jam = k.JamMulai ? `${k.JamMulai}${k.JamSelesai ? ' - ' + k.JamSelesai : ''} WIB` : '';
+      const jm = formatJamOnly(k.JamMulai);
+      const js = formatJamOnly(k.JamSelesai);
+      const jam = jm ? `${jm}${js ? ' - ' + js : ''} WIB` : '';
       return jam ? `${tgl} • ${jam}` : tgl;
     }
 
@@ -1596,7 +1611,7 @@
       const month = STATE.calMonth;
       const firstDay = new Date(year, month, 1).getDay();
       const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
       const ymStr = `${year}-${String(month + 1).padStart(2, '0')}`;
 
       let cells = '';
@@ -1651,6 +1666,8 @@
 
     function openDetailAgendaModal(ev) {
       const canManage = ['admin', 'sekretaris'].includes(STATE.user.Role);
+      const jm = formatJamOnly(ev.JamMulai);
+      const js = formatJamOnly(ev.JamSelesai);
       document.getElementById('modal-title').innerText = 'Detail Agenda Kegiatan';
       document.getElementById('modal-body').innerHTML = `
         <div class="space-y-3 text-xs">
@@ -1661,7 +1678,7 @@
           <h3 class="text-base font-extrabold text-nu-900">${ev.NamaKegiatan}</h3>
           <div class="bg-gray-50 p-3.5 rounded-xl space-y-1.5 border border-gray-100">
             <p><i class="fa-solid fa-calendar-day w-5 text-nu-700"></i> <b>Tanggal:</b> ${formatTanggalOnly(ev.TanggalMulai)}</p>
-            <p><i class="fa-regular fa-clock w-5 text-gold-600"></i> <b>Waktu:</b> ${ev.JamMulai || '-'}${ev.JamSelesai ? ' - ' + ev.JamSelesai + ' WIB' : ''}</p>
+            <p><i class="fa-regular fa-clock w-5 text-gold-600"></i> <b>Waktu:</b> ${jm || '-'}${js ? ' - ' + js + ' WIB' : (jm ? ' WIB' : '')}</p>
             <p><i class="fa-solid fa-location-dot w-5 text-red-600"></i> <b>Lokasi:</b> ${ev.Lokasi}</p>
             <p><i class="fa-solid fa-user-tie w-5 text-nu-700"></i> <b>Penanggung Jawab:</b> ${ev.PenanggungJawab || 'Pengurus Ranting'}</p>
           </div>
@@ -1701,6 +1718,8 @@
     function openKalenderModal(data = null) {
       const isEdit = !!data;
       const tglVal = data?.TanggalMulai ? formatTanggalOnly(data.TanggalMulai) : '';
+      const jmVal = formatJamOnly(data?.JamMulai) || '19:30';
+      const jsVal = formatJamOnly(data?.JamSelesai) || '22:00';
       document.getElementById('modal-title').innerText = isEdit ? 'Edit Agenda Kalender' : 'Tambah Agenda Kalender';
       document.getElementById('modal-body').innerHTML = `
         <form onsubmit="submitKalenderModal(event)" class="space-y-3 text-xs">
@@ -1731,12 +1750,12 @@
               <input type="date" id="cal-k-tgl" required value="${tglVal}" class="w-full p-2 border bg-white rounded-xl">
             </div>
             <div>
-              <label class="font-bold block mb-1">Waktu Mulai *</label>
-              <input type="time" id="cal-k-jammulai" required value="${data?.JamMulai || '19:30'}" class="w-full p-2 border bg-white rounded-xl font-bold">
+              <label class="font-bold block mb-1">Waktu Mulai (WIB) *</label>
+              <input type="time" id="cal-k-jammulai" required value="${jmVal}" class="w-full p-2 border bg-white rounded-xl font-bold">
             </div>
             <div>
-              <label class="font-bold block mb-1">Waktu Selesai</label>
-              <input type="time" id="cal-k-jamselesai" value="${data?.JamSelesai || '22:00'}" class="w-full p-2 border bg-white rounded-xl">
+              <label class="font-bold block mb-1">Waktu Selesai (WIB)</label>
+              <input type="time" id="cal-k-jamselesai" value="${jsVal}" class="w-full p-2 border bg-white rounded-xl">
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1844,7 +1863,6 @@
             </div>
           </div>
 
-          <!-- TAB JENIS LAPORAN -->
           <div class="flex flex-wrap gap-2">
             ${role !== 'bendahara' ? `
               <button onclick="switchAutoReportTab('keanggotaan')" id="rep-tab-keanggotaan" class="rep-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-nu-700 text-white">A. Keanggotaan</button>
@@ -1858,7 +1876,6 @@
             ` : ''}
           </div>
 
-          <!-- FILTER PERIODE -->
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-gray-50 p-3.5 rounded-xl border border-gray-100 text-xs">
             <div>
               <label class="font-bold block mb-1 text-gray-600">Filter Bulan (YYYY-MM)</label>
@@ -2078,7 +2095,7 @@
 
       executePrint(`
         ${buildKopSurat(LAST_AUTO_REPORT.reportTitle.toUpperCase())}
-        <p style="font-size:11px; margin-bottom:10px;">Dicetak pada: ${new Date().toLocaleString('id-ID')} • Sumber Data: Database Riil SIMO Ranting Jajang</p>
+        <p style="font-size:11px; margin-bottom:10px;">Dicetak pada: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB • Sumber Data: Database Riil SIMO Ranting Jajang</p>
         ${cloned.outerHTML}
       `);
     }
@@ -2098,7 +2115,7 @@
       const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `Laporan_${LAST_AUTO_REPORT.reportType}_${new Date().toISOString().slice(0,10)}.xls`;
+      a.download = `Laporan_${LAST_AUTO_REPORT.reportType}_${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })}.xls`;
       a.click();
     }
 
@@ -2596,7 +2613,7 @@
               <table class="w-full text-xs text-left">
                 <thead class="bg-nu-50 text-nu-900 uppercase">
                   <tr>
-                    <th class="p-2.5">Waktu</th>
+                    <th class="p-2.5">Waktu (WIB)</th>
                     <th class="p-2.5">Nama & NIA</th>
                     <th class="p-2.5">Status</th>
                     <th class="p-2.5">Keterangan / GPS</th>
@@ -2665,7 +2682,7 @@
               <span class="px-2 py-0.5 bg-emerald-600 text-white text-[10px] font-bold rounded">${statusKehadiran.toUpperCase()} TERCATAT</span>
               <h4 class="font-extrabold text-sm mt-0.5">${res.member.NamaLengkap}</h4>
               <p class="text-xs text-gray-600">NIA: ${res.member.NIA} • ${res.member.Wilayah}</p>
-              <p class="text-[11px] text-emerald-700 font-semibold">Jam: ${res.member.WaktuScan}</p>
+              <p class="text-[11px] text-emerald-700 font-semibold">Jam: ${res.member.WaktuScan} WIB</p>
             </div>
           </div>
         `;
@@ -2777,7 +2794,7 @@
           <td>${r.NIA}</td>
           <td><b>${r.NamaLengkap}</b></td>
           <td>${r.JenisKelamin === 'Perempuan' ? 'IPPNU' : 'IPNU'}</td>
-          <td>${r.WaktuScan}</td>
+          <td>${r.WaktuScan} WIB</td>
           <td>${r.Metode}</td>
           <td><b>${r.StatusKehadiran || 'Hadir'}</b></td>
         </tr>
@@ -2916,7 +2933,7 @@
         return;
       }
 
-      const currentMonth = new Date().toISOString().slice(0, 7);
+      const currentMonth = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).slice(0, 7);
       const container = document.getElementById('main-content');
 
       container.innerHTML = `
@@ -3646,6 +3663,7 @@
 
     function openKasModal(data = null) {
       const isEdit = !!data;
+      const todayWib = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
       document.getElementById('modal-title').innerText = isEdit ? 'Edit Transaksi Buku Kas' : 'Catat Transaksi Buku Kas Umum';
       document.getElementById('modal-body').innerHTML = `
         <form onsubmit="submitKasForm(event)" class="space-y-3 text-xs">
@@ -3660,7 +3678,7 @@
             </div>
             <div>
               <label class="font-bold block mb-1">Tanggal Transaksi *</label>
-              <input type="date" id="kas-tanggal" required value="${data?.Tanggal ? formatTanggalOnly(data.Tanggal) : new Date().toISOString().slice(0,10)}" class="w-full p-2.5 border rounded-xl">
+              <input type="date" id="kas-tanggal" required value="${data?.Tanggal ? formatTanggalOnly(data.Tanggal) : todayWib}" class="w-full p-2.5 border rounded-xl">
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -3739,7 +3757,7 @@
     }
 
     function openGenerateTagihanModal() {
-      const ym = new Date().toISOString().slice(0, 7);
+      const ym = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).slice(0, 7);
       document.getElementById('modal-title').innerText = 'Buat Tagihan Kas Periode';
       document.getElementById('modal-body').innerHTML = `
         <form onsubmit="submitGenerateTagihan(event)" class="space-y-3 text-xs">
@@ -3950,12 +3968,15 @@
           <div class="flex flex-wrap justify-between items-center gap-2">
             <div>
               <h3 class="font-extrabold text-nu-900">Agenda Kegiatan & Program Kerja</h3>
-              <p class="text-xs text-gray-500">Atur tanggal serta waktu pelaksanaan custom sesuai jadwal kegiatan.</p>
+              <p class="text-xs text-gray-500">Atur tanggal serta waktu pelaksanaan custom sesuai jadwal kegiatan (WIB).</p>
             </div>
             ${canManage ? `<button onclick="openKegiatanModal()" class="px-4 py-2 nu-gradient text-white text-xs font-bold rounded-xl shadow">+ Buat Kegiatan</button>` : ''}
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            ${(res.data || []).map(k => `
+            ${(res.data || []).map(k => {
+              const jm = formatJamOnly(k.JamMulai);
+              const js = formatJamOnly(k.JamSelesai);
+              return `
               <div class="p-4 rounded-2xl border border-gray-200 space-y-2.5 bg-white hover:border-nu-300 transition">
                 <div class="flex justify-between items-start gap-2">
                   <span class="px-2.5 py-0.5 bg-nu-100 text-nu-800 text-[10px] font-bold rounded-full">${k.Kategori || 'Kegiatan'}</span>
@@ -3963,7 +3984,7 @@
                 </div>
                 <h4 class="font-extrabold text-base text-gray-900">${k.NamaKegiatan}</h4>
                 <div class="text-xs text-gray-600 space-y-1">
-                  <p><i class="fa-solid fa-calendar-day mr-1.5 text-nu-700"></i><b>${formatTanggalOnly(k.TanggalMulai)}</b> ${k.JamMulai ? `• <i class="fa-regular fa-clock text-gold-600 mx-1"></i><b>${k.JamMulai}${k.JamSelesai ? ' - ' + k.JamSelesai : ''} WIB</b>` : ''}</p>
+                  <p><i class="fa-solid fa-calendar-day mr-1.5 text-nu-700"></i><b>${formatTanggalOnly(k.TanggalMulai)}</b> ${jm ? `• <i class="fa-regular fa-clock text-gold-600 mx-1"></i><b>${jm}${js ? ' - ' + js : ''} WIB</b>` : ''}</p>
                   <p><i class="fa-solid fa-location-dot mr-1.5 text-red-500"></i>${k.Lokasi}</p>
                 </div>
                 <p class="text-xs text-gray-500">${k.Deskripsi || ''}</p>
@@ -3981,7 +4002,8 @@
                   </div>
                 ` : ''}
               </div>
-            `).join('') || '<p class="text-xs text-gray-400">Belum ada kegiatan terjadwal.</p>'}
+            `;
+            }).join('') || '<p class="text-xs text-gray-400">Belum ada kegiatan terjadwal.</p>'}
           </div>
         </div>
       `;
@@ -3990,6 +4012,8 @@
     function openKegiatanModal(data = null) {
       const isEdit = !!data;
       const tglVal = data?.TanggalMulai ? formatTanggalOnly(data.TanggalMulai) : '';
+      const jmVal = formatJamOnly(data?.JamMulai) || '19:30';
+      const jsVal = formatJamOnly(data?.JamSelesai) || '22:00';
       document.getElementById('modal-title').innerText = isEdit ? 'Edit Agenda Kegiatan' : 'Tambah Kegiatan Baru';
       document.getElementById('modal-body').innerHTML = `
         <form onsubmit="submitKegiatanModal(event)" class="space-y-3 text-xs">
@@ -4025,12 +4049,12 @@
               <input type="date" id="k-tgl" required value="${tglVal}" class="w-full p-2 border bg-white rounded-xl">
             </div>
             <div>
-              <label class="font-bold block mb-1 text-nu-900">Jam Mulai *</label>
-              <input type="time" id="k-jam-mulai" required value="${data?.JamMulai || '19:30'}" class="w-full p-2 border bg-white rounded-xl font-bold">
+              <label class="font-bold block mb-1 text-nu-900">Jam Mulai (WIB) *</label>
+              <input type="time" id="k-jam-mulai" required value="${jmVal}" class="w-full p-2 border bg-white rounded-xl font-bold">
             </div>
             <div>
-              <label class="font-bold block mb-1 text-nu-900">Jam Selesai</label>
-              <input type="time" id="k-jam-selesai" value="${data?.JamSelesai || '22:00'}" class="w-full p-2 border bg-white rounded-xl">
+              <label class="font-bold block mb-1 text-nu-900">Jam Selesai (WIB)</label>
+              <input type="time" id="k-jam-selesai" value="${jsVal}" class="w-full p-2 border bg-white rounded-xl">
             </div>
           </div>
           <div>
@@ -4117,7 +4141,12 @@
                   const rowId = row[idKey] || row[Object.keys(row)[1]];
                   return `
                     <tr>
-                      ${columns.map(c => `<td class="p-2.5">${(c.toLowerCase().includes('tanggal')) ? formatTanggalOnly(row[c]) : (row[c] || '-')}</td>`).join('')}
+                      ${columns.map(c => {
+                        let disp = row[c] || '-';
+                        if (c.toLowerCase().includes('tanggal')) disp = formatTanggalOnly(row[c]);
+                        else if (c === 'JamMulai' || c === 'JamSelesai') disp = formatJamOnly(row[c]) ? formatJamOnly(row[c]) + ' WIB' : '-';
+                        return `<td class="p-2.5">${disp}</td>`;
+                      }).join('')}
                       <td class="p-2.5 text-right space-x-2 whitespace-nowrap">
                         ${moduleName === 'Surat' ? `<button onclick='printSingleSurat(${JSON.stringify(row).replace(/'/g, "&apos;")})' class="text-emerald-700 font-bold hover:underline">Print</button>` : ''}
                         <button onclick='openGenericModal("${moduleName}", "${title}", ${JSON.stringify(columns)}, ${JSON.stringify(row).replace(/'/g, "&apos;")})' class="text-nu-700 font-bold hover:underline">Edit</button>
@@ -4137,7 +4166,12 @@
       const d = window._GENERIC_PRINT_DATA;
       if (!d || !d.rows.length) return notify('warning', 'Data Kosong', 'Tidak ada data untuk dicetak.');
       const body = d.rows.map((r, i) => `
-        <tr><td>${i + 1}</td>${d.columns.map(c => `<td>${(c.toLowerCase().includes('tanggal')) ? formatTanggalOnly(r[c]) : (r[c] || '-')}</td>`).join('')}</tr>
+        <tr><td>${i + 1}</td>${d.columns.map(c => {
+          let disp = r[c] || '-';
+          if (c.toLowerCase().includes('tanggal')) disp = formatTanggalOnly(r[c]);
+          else if (c === 'JamMulai' || c === 'JamSelesai') disp = formatJamOnly(r[c]) ? formatJamOnly(r[c]) + ' WIB' : '-';
+          return `<td>${disp}</td>`;
+        }).join('')}</tr>
       `).join('');
 
       executePrint(`
@@ -4172,6 +4206,7 @@
       const existingId = existingRow ? (existingRow[idKey] || '') : '';
       const extraFields = moduleName === 'Surat' ? ['IsiRingkas'] : (moduleName === 'Rapat' ? ['Notulen'] : []);
       const allFields = [...columns, ...extraFields];
+      const todayWib = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 
       document.getElementById('modal-title').innerText = (isEdit ? 'Edit Data ' : 'Tambah Data ') + title;
       document.getElementById('modal-body').innerHTML = `
@@ -4183,11 +4218,11 @@
               return `<div><label class="font-bold block mb-1">${c}</label><textarea id="gen-${c}" rows="3" class="w-full p-2.5 border rounded-xl">${rawVal}</textarea></div>`;
             }
             if (c.toLowerCase().includes('tanggal')) {
-              const dt = rawVal ? formatTanggalOnly(rawVal) : new Date().toISOString().slice(0,10);
+              const dt = rawVal ? formatTanggalOnly(rawVal) : todayWib;
               return `<div><label class="font-bold block mb-1">${c}</label><input type="date" id="gen-${c}" value="${dt !== '-' ? dt : ''}" class="w-full p-2.5 border rounded-xl"></div>`;
             }
             if (c === 'JamMulai' || c === 'JamSelesai') {
-              return `<div><label class="font-bold block mb-1">${c}</label><input type="time" id="gen-${c}" value="${rawVal}" class="w-full p-2.5 border rounded-xl"></div>`;
+              return `<div><label class="font-bold block mb-1">${c} (WIB)</label><input type="time" id="gen-${c}" value="${formatJamOnly(rawVal)}" class="w-full p-2.5 border rounded-xl"></div>`;
             }
             if (c === 'JenisSurat') {
               return `<div><label class="font-bold block mb-1">${c}</label>
@@ -4584,7 +4619,7 @@
       const blob = new Blob([res.json], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `Backup_SIMO_Jajang_${new Date().toISOString().slice(0,10)}.json`;
+      a.download = `Backup_SIMO_Jajang_${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })}.json`;
       a.click();
     }
 
@@ -4611,7 +4646,7 @@
                 <div class="p-3 rounded-xl bg-gray-50 flex justify-between items-center text-xs">
                   <div>
                     <p class="font-bold text-gray-800">${a.NamaKegiatan}</p>
-                    <p class="text-gray-500">Waktu: ${a.WaktuScan} (${a.Metode})</p>
+                    <p class="text-gray-500">Waktu: ${a.WaktuScan} WIB (${a.Metode})</p>
                   </div>
                   <span class="px-2.5 py-0.5 font-bold rounded text-[10px] ${a.StatusKehadiran === 'Pending' ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
                     ${a.StatusKehadiran || 'Hadir'}
