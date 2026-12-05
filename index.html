@@ -413,7 +413,7 @@
   <div id="print-area" class="hidden"></div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxCy8zYfdqGE9rOwcKNmqiZ9jY0Lt1p2BrrWggFofvRgjJnNqwGlr3FSrYI5h8h2moPkQ/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz_ceLFsGBpQ9ykauhagxjBRICCoexh9-UVXBLF4YTr4q8q-hoYtc-ni_JN-dMVtiJJ4g/exec";
 
     const STATE = {
       token: localStorage.getItem('SIMO_SESSION_TOKEN') || '',
@@ -526,6 +526,41 @@
       const s = String(val).trim();
       if (s.startsWith('1899-12-30') || s.startsWith('1899-12-31')) return '-';
       return s.split(' ')[0].split('T')[0];
+    }
+
+    // Normalisasi label kolom kas (menghindari tanggal otomatis berubah jadi angka 2000/8000)
+    function normalizePeriodeKey(val) {
+      if (val === null || val === undefined) return '';
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(s) || /^\d{4}-\d{2}-\d{2}T/.test(s)) {
+        return s.split(' ')[0].split('T')[0];
+      }
+      return s;
+    }
+
+    function formatPeriodeHeaderDisplay(col) {
+      const clean = normalizePeriodeKey(col);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+        const parts = clean.split('-');
+        const blnNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const tgl = parts[2];
+        const bln = blnNames[parseInt(parts[1], 10) - 1] || parts[1];
+        const thn = parts[0];
+        return `<div class="leading-tight">
+          <div class="text-[11px] font-extrabold text-nu-900">${tgl} ${bln} ${thn}</div>
+          <div class="text-[9px] font-mono text-gray-500 font-normal">${clean}</div>
+        </div>`;
+      }
+      if (/^\d{4}-\d{2}$/.test(clean)) {
+        const parts = clean.split('-');
+        const blnNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const bln = blnNames[parseInt(parts[1], 10) - 1] || parts[1];
+        return `<div class="leading-tight">
+          <div class="text-[11px] font-extrabold text-nu-900">${bln} ${parts[0]}</div>
+          <div class="text-[9px] font-mono text-gray-500 font-normal">${clean}</div>
+        </div>`;
+      }
+      return `<div class="font-extrabold text-[11px] text-nu-900">${clean}</div>`;
     }
 
     function formatJamOnly(val) {
@@ -3169,7 +3204,7 @@
         return;
       }
 
-      const currentMonth = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).slice(0, 7);
+      const todayDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
       const container = document.getElementById('main-content');
 
       container.innerHTML = `
@@ -3182,8 +3217,8 @@
               </div>
 
               <div>
-                <label class="block text-xs font-bold text-gray-700 mb-1">1. Pilih Periode / Tanggal Kas *</label>
-                <input type="text" id="fin-periode" value="${currentMonth}" placeholder="Contoh: ${currentMonth} atau 2026-12-05"
+                <label class="block text-xs font-bold text-gray-700 mb-1">1. Pilih Tanggal / Periode Kas *</label>
+                <input type="date" id="fin-periode" value="${todayDate}"
                        class="w-full p-2.5 border border-gray-300 rounded-xl text-sm font-bold focus:ring-2 focus:ring-gold-500 outline-none">
               </div>
 
@@ -3276,7 +3311,7 @@
 
           <div class="p-4 rounded-2xl border ${isLunas ? 'bg-emerald-50 border-emerald-300' : 'bg-amber-50 border-amber-300'}">
             <div class="flex justify-between items-center">
-              <span class="text-xs font-bold uppercase text-gray-700">Tagihan Kas Periode ${t.Periode}</span>
+              <span class="text-xs font-bold uppercase text-gray-700">Tagihan Kas Tanggal ${normalizePeriodeKey(t.Periode)}</span>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${isLunas ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'}">
                 ${t.Status.toUpperCase()}
               </span>
@@ -3290,7 +3325,7 @@
 
           ${isLunas ? `
             <div class="p-4 bg-emerald-100 text-emerald-900 rounded-xl text-xs font-bold text-center">
-              <i class="fa-solid fa-circle-check mr-1.5"></i> Periode ${t.Periode} sudah LUNAS (✓).
+              <i class="fa-solid fa-circle-check mr-1.5"></i> Tanggal ${normalizePeriodeKey(t.Periode)} sudah LUNAS (✓).
             </div>
           ` : `
             <form onsubmit="confirmMemberPayment(event)" class="space-y-3 border-t border-gray-100 pt-4">
@@ -3327,7 +3362,7 @@
             <div class="space-y-1.5 max-h-40 overflow-y-auto">
               ${(res.riwayatPembayaran || []).map(r => `
                 <div class="flex justify-between text-xs p-2 bg-gray-50 rounded-lg">
-                  <span>${formatTanggalOnly(r.Tanggal)} • Periode <b>${r.Periode || '-'}</b> (${r.MetodeBayar || 'Tunai'})</span>
+                  <span>${formatTanggalOnly(r.Tanggal)} • Kas <b>${normalizePeriodeKey(r.Periode) || '-'}</b> (${r.MetodeBayar || 'Tunai'})</span>
                   <span class="font-bold text-emerald-700">${formatRupiah(r.Nominal)}</span>
                 </div>
               `).join('') || '<p class="text-xs text-gray-400">Belum ada riwayat pembayaran.</p>'}
@@ -3348,7 +3383,7 @@
 
       const ask = await Swal.fire({
         title: 'Konfirmasi Pembayaran Kas?',
-        html: `<p class="text-xs">Catat pembayaran <b>${formatRupiah(nominal)}</b> untuk <b>${CURRENT_SCANNED_PAYMENT_MEMBER.NamaLengkap}</b> periode <b>${periode}</b> (${metode})?</p>`,
+        html: `<p class="text-xs">Catat pembayaran <b>${formatRupiah(nominal)}</b> untuk <b>${CURRENT_SCANNED_PAYMENT_MEMBER.NamaLengkap}</b> tanggal <b>${periode}</b> (${metode})?</p>`,
         icon: 'question',
         showCancelButton: true,
         confirmButtonColor: '#047857',
@@ -3797,8 +3832,8 @@
               <h3 class="font-extrabold text-nu-900"><i class="fa-solid fa-table-cells mr-2 text-nu-700"></i>Tabel Checklist Pembayaran Kas Anggota</h3>
               <p class="text-xs text-gray-500">
                 Kategori simbol pada kolom: <b>(Kosong)</b> = Belum Bayar &bull;
-                <span class="px-1.5 py-0.5 bg-amber-100 text-amber-900 font-extrabold rounded">½</span> = Bayar Setengah / Sebagian &bull;
-                <span class="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 font-extrabold rounded">✓</span> = Bayar Lunas.
+                <span class="px-1.5 py-0.5 bg-amber-100 text-amber-900 font-extrabold rounded">&frac12;</span> = Bayar Setengah / Sebagian &bull;
+                <span class="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 font-extrabold rounded">&#10003;</span> = Bayar Lunas.
                 <i>(Klik sel pada tabel untuk mengubah status pembayaran)</i>
               </p>
             </div>
@@ -3807,7 +3842,7 @@
                 <i class="fa-solid fa-print mr-1"></i> Print Checklist
               </button>
               <button onclick="openTambahKolomKasModal()" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl shadow motion-btn">
-                <i class="fa-solid fa-calendar-plus mr-1"></i> + Tambah Kolom Hari / Periode
+                <i class="fa-solid fa-calendar-plus mr-1"></i> + Tambah Kolom Tanggal / Hari
               </button>
             </div>
           </div>
@@ -3859,7 +3894,7 @@
     function renderChecklistKasTable() {
       const box = document.getElementById('checklist-kas-container');
       const anggotaList = CACHED_FINANCE?.anggotaList || [];
-      const columns = CACHED_FINANCE?.kasColumns || [];
+      const rawColumns = CACHED_FINANCE?.kasColumns || [];
       const iuranList = CACHED_FINANCE?.iuran || [];
 
       if (!anggotaList.length) {
@@ -3867,20 +3902,31 @@
         return;
       }
 
+      // Normalisasi & gabungkan kolom unik agar tidak duplikat tanggal
+      const columns = [];
+      rawColumns.forEach(c => {
+        const cleanCol = normalizePeriodeKey(c);
+        if (cleanCol && columns.indexOf(cleanCol) === -1) {
+          columns.push(cleanCol);
+        }
+      });
+
       if (!columns.length) {
-        box.innerHTML = `<div class="p-6 text-center text-xs text-gray-500">Belum ada kolom tanggal/periode kas. Klik tombol <b>+ Tambah Kolom Hari / Periode</b> di atas untuk memulai.</div>`;
+        box.innerHTML = `<div class="p-6 text-center text-xs text-gray-500">Belum ada kolom tanggal/periode kas. Klik tombol <b>+ Tambah Kolom Tanggal / Hari</b> di atas untuk memulai.</div>`;
         return;
       }
 
       const statusMap = {};
       iuranList.forEach(item => {
-        statusMap[item.MemberID + '__' + item.Periode] = item;
+        const cleanPeriode = normalizePeriodeKey(item.Periode);
+        const key = String(item.MemberID).trim() + '__' + cleanPeriode;
+        statusMap[key] = item;
       });
 
       const headerCols = columns.map(col => `
-        <th class="p-2.5 text-center border-l border-nu-200 min-w-[92px] whitespace-nowrap">
-          <div class="font-extrabold text-[11px]">${col}</div>
-          <button onclick="hapusKolomKasPeriode('${col}')" title="Hapus kolom ${col}" class="text-[9px] text-red-600 hover:underline font-normal mt-0.5">
+        <th class="p-2.5 text-center border-l border-nu-200 min-w-[105px] whitespace-nowrap">
+          ${formatPeriodeHeaderDisplay(col)}
+          <button onclick="hapusKolomKasPeriode('${col.replace(/'/g, "\\'")}')" title="Hapus kolom ${col}" class="text-[9px] text-red-600 hover:underline font-normal mt-0.5 block mx-auto">
             [hapus]
           </button>
         </th>
@@ -3888,30 +3934,32 @@
 
       const rowsHtml = anggotaList.map((m, idx) => {
         const cells = columns.map(col => {
-          const rec = statusMap[m.MemberID + '__' + col];
-          let symbol = '';
-          let cellBg = 'hover:bg-gray-100 text-gray-400';
+          const rec = statusMap[String(m.MemberID).trim() + '__' + col];
+          let symbolHtml = '<span class="text-gray-300 text-xs">&bull;</span>';
+          let cellBg = 'hover:bg-gray-100';
           let titleInfo = 'Belum Bayar (Klik untuk ubah)';
 
           if (rec) {
             const terbayar = Number(rec.TerbayarNominal) || 0;
             const tagihan = Number(rec.TagihanNominal) || 10000;
-            if (rec.Status === 'Lunas' || (terbayar >= tagihan && tagihan > 0)) {
-              symbol = '✓';
-              cellBg = 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-extrabold text-base';
-              titleInfo = `Lunas (${formatRupiah(terbayar)})`;
-            } else if (terbayar > 0 || rec.Status === 'Setengah') {
-              symbol = '½';
-              cellBg = 'bg-amber-50 hover:bg-amber-100 text-amber-800 font-extrabold text-base';
+            const st = String(rec.Status || '').trim();
+
+            if (st === 'Lunas' || (terbayar >= tagihan && tagihan > 0)) {
+              symbolHtml = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white font-extrabold text-xs shadow-xs">&#10003;</span>`;
+              cellBg = 'bg-emerald-50/80 hover:bg-emerald-100';
+              titleInfo = `Bayar Lunas (${formatRupiah(terbayar)})`;
+            } else if (st === 'Setengah' || terbayar > 0) {
+              symbolHtml = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500 text-white font-extrabold text-xs shadow-xs">&frac12;</span>`;
+              cellBg = 'bg-amber-50/80 hover:bg-amber-100';
               titleInfo = `Bayar Setengah (${formatRupiah(terbayar)} / ${formatRupiah(tagihan)})`;
             }
           }
 
           return `
-            <td onclick="openEditCellKasModal('${m.MemberID}', '${m.NamaLengkap.replace(/'/g, "\\'")}', '${col}')"
+            <td onclick="openEditCellKasModal('${m.MemberID}', '${m.NamaLengkap.replace(/'/g, "\\'")}', '${col.replace(/'/g, "\\'")}')"
                 title="${titleInfo}"
                 class="p-2 text-center border-l border-gray-200 cursor-pointer select-none transition ${cellBg}">
-              ${symbol}
+              ${symbolHtml}
             </td>
           `;
         }).join('');
@@ -3928,11 +3976,11 @@
 
       box.innerHTML = `
         <table id="checklist-kas-table" class="w-full text-xs text-left border-collapse">
-          <thead class="bg-nu-50 text-nu-900 uppercase border-b border-gray-200">
+          <thead class="bg-nu-50 text-nu-900 border-b border-gray-200">
             <tr>
-              <th class="p-2.5 text-center w-10">No</th>
-              <th class="p-2.5 sticky left-0 bg-nu-50 z-10">Nama Anggota</th>
-              <th class="p-2.5">Banom</th>
+              <th class="p-2.5 text-center w-10 uppercase">No</th>
+              <th class="p-2.5 sticky left-0 bg-nu-50 z-10 uppercase">Nama Anggota</th>
+              <th class="p-2.5 uppercase">Banom</th>
               ${headerCols}
             </tr>
           </thead>
@@ -3944,14 +3992,17 @@
     function openTambahKolomKasModal() {
       const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
       const defaultNom = STATE.settings.nominal_kas_bulanan || 10000;
-      document.getElementById('modal-title').innerText = 'Tambah Kolom Hari / Periode Kas Baru';
+      document.getElementById('modal-title').innerText = 'Tambah Kolom Tanggal / Hari Kas Baru';
       document.getElementById('modal-body').innerHTML = `
         <form onsubmit="submitTambahKolomKas(event)" class="space-y-3 text-xs">
           <div>
-            <label class="font-bold block mb-1">Label Kolom Hari / Tanggal / Pertemuan *</label>
-            <input type="text" id="new-kas-col-label" required value="${today}" placeholder="Contoh: 2026-12-05 atau Pertemuan 1"
-                   class="w-full p-2.5 border rounded-xl font-bold">
-            <p class="text-[11px] text-gray-500 mt-1">Kolom baru ini akan ditambahkan di sebelah kanan tabel checklist seluruh anggota.</p>
+            <label class="font-bold block mb-1">Pilih Tanggal, Bulan & Tahun Kas *</label>
+            <input type="date" id="new-kas-col-date" required value="${today}" class="w-full p-2.5 border rounded-xl font-bold text-sm">
+            <p class="text-[11px] text-gray-500 mt-1">Kolom tanggal lengkap (Hari/Tanggal/Bulan/Tahun) akan ditambahkan di sebelah kanan tabel checklist seluruh anggota.</p>
+          </div>
+          <div>
+            <label class="font-bold block mb-1">Keterangan Tambahan (Opsional)</label>
+            <input type="text" id="new-kas-col-note" placeholder="Contoh: Rutinan Malam Sabtu (kosongkan jika hanya tanggal)" class="w-full p-2.5 border rounded-xl">
           </div>
           <div>
             <label class="font-bold block mb-1">Nominal Tagihan Penuh (Rp) *</label>
@@ -3968,11 +4019,14 @@
 
     async function submitTambahKolomKas(e) {
       e.preventDefault();
-      const label = document.getElementById('new-kas-col-label').value.trim();
+      const tgl = document.getElementById('new-kas-col-date').value.trim();
+      const note = document.getElementById('new-kas-col-note').value.trim();
       const nom = document.getElementById('new-kas-col-nom').value;
-      if (!label) return;
+      if (!tgl) return;
 
-      showLoader('Menambahkan kolom kas baru...');
+      const label = note ? `${tgl} (${note})` : tgl;
+
+      showLoader('Menambahkan kolom tanggal kas baru...');
       const res = await callServer('generateTagihanMassal', STATE.token, label, 'Kas Pertemuan', nom);
       hideLoader();
       closeModal();
@@ -3982,7 +4036,8 @@
 
     function openEditCellKasModal(memberId, namaAnggota, periode) {
       const iuranList = CACHED_FINANCE?.iuran || [];
-      const rec = iuranList.find(i => i.MemberID === memberId && i.Periode === periode);
+      const cleanPeriode = normalizePeriodeKey(periode);
+      const rec = iuranList.find(i => String(i.MemberID).trim() === String(memberId).trim() && normalizePeriodeKey(i.Periode) === cleanPeriode);
       const tagihanNom = Number(rec?.TagihanNominal) || Number(STATE.settings.nominal_kas_bulanan) || 10000;
       const terbayarNom = Number(rec?.TerbayarNominal) || 0;
 
@@ -3996,9 +4051,9 @@
       document.getElementById('modal-body').innerHTML = `
         <form onsubmit="submitUpdateCellKas(event)" class="space-y-3 text-xs">
           <input type="hidden" id="cell-kas-memberid" value="${memberId}">
-          <input type="hidden" id="cell-kas-periode" value="${periode}">
+          <input type="hidden" id="cell-kas-periode" value="${cleanPeriode}">
           <div class="p-3 bg-nu-50 rounded-xl border border-nu-100">
-            <p class="text-gray-600">Kolom Hari / Periode: <b class="text-nu-900">${periode}</b></p>
+            <p class="text-gray-600">Kolom Tanggal / Periode: <b class="text-nu-900">${cleanPeriode}</b></p>
             <p class="text-gray-600 mt-0.5">Nominal Tagihan Penuh: <b class="text-nu-900">${formatRupiah(tagihanNom)}</b></p>
           </div>
 
@@ -4012,12 +4067,12 @@
               </label>
               <label class="cursor-pointer border rounded-xl p-3 text-center has-[:checked]:border-amber-600 has-[:checked]:bg-amber-50 transition">
                 <input type="radio" name="kat-kas-radio" value="setengah" ${currentCat === 'setengah' ? 'checked' : ''} class="hidden">
-                <div class="text-lg font-extrabold text-amber-700 h-6 flex items-center justify-center">½</div>
+                <div class="text-lg font-extrabold text-amber-700 h-6 flex items-center justify-center">&frac12;</div>
                 <div class="font-bold text-amber-900 mt-1">Bayar Setengah</div>
               </label>
               <label class="cursor-pointer border rounded-xl p-3 text-center has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50 transition">
                 <input type="radio" name="kat-kas-radio" value="lunas" ${currentCat === 'lunas' ? 'checked' : ''} class="hidden">
-                <div class="text-lg font-extrabold text-emerald-700 h-6 flex items-center justify-center">✓</div>
+                <div class="text-lg font-extrabold text-emerald-700 h-6 flex items-center justify-center">&#10003;</div>
                 <div class="font-bold text-emerald-900 mt-1">Bayar Lunas</div>
               </label>
             </div>
@@ -4077,7 +4132,7 @@
 
       executePrint(`
         ${buildKopSurat('DAFTAR CHECKLIST PEMBAYARAN KAS ANGGOTA')}
-        <p style="font-size:11px; margin-bottom:8px;">Keterangan: <b>(Kosong)</b> = Belum Bayar &bull; <b>½</b> = Bayar Setengah &bull; <b>✓</b> = Bayar Lunas</p>
+        <p style="font-size:11px; margin-bottom:8px;">Keterangan: <b>(Kosong)</b> = Belum Bayar &bull; <b>&frac12;</b> = Bayar Setengah &bull; <b>&#10003;</b> = Bayar Lunas</p>
         ${cloned.outerHTML}
       `);
     }
@@ -5015,11 +5070,11 @@
               ${(finRes.iuran || []).map(i => `
                 <div class="p-3 rounded-xl border border-gray-100 flex justify-between items-center text-xs hover:border-nu-200 transition">
                   <div>
-                    <p class="font-bold">Periode ${i.Periode} (${i.JenisIuran})</p>
+                    <p class="font-bold">Tanggal / Periode ${normalizePeriodeKey(i.Periode)} (${i.JenisIuran})</p>
                     <p class="text-gray-500">Terbayar: ${formatRupiah(i.TerbayarNominal)} / ${formatRupiah(i.TagihanNominal)}</p>
                   </div>
                   <span class="px-2.5 py-0.5 rounded-full font-bold ${i.Status === 'Lunas' ? 'bg-emerald-100 text-emerald-800' : (i.Status === 'Setengah' ? 'bg-amber-100 text-amber-900' : 'bg-gray-100 text-gray-700')}">
-                    ${i.Status === 'Lunas' ? '✓ Lunas' : (i.Status === 'Setengah' ? '½ Setengah' : 'Belum Bayar')}
+                    ${i.Status === 'Lunas' ? '&#10003; Lunas' : (i.Status === 'Setengah' ? '&frac12; Setengah' : 'Belum Bayar')}
                   </span>
                 </div>
               `).join('') || '<p class="text-xs text-gray-400">Belum ada tagihan kas pribadi.</p>'}
@@ -5202,8 +5257,8 @@
           <h3 class="font-extrabold text-lg text-nu-900">Panduan Penggunaan SIMO IPNU-IPPNU Ranting Jajang</h3>
           <div class="space-y-3 text-xs text-gray-700 leading-relaxed">
             <div class="p-3.5 bg-nu-50 rounded-xl border border-nu-100">
-              <p class="font-bold text-nu-900">1. Tabel Checklist Kas Anggota (Kolom Dinamis)</p>
-              <p class="mt-1">Bendahara & Admin dapat menambahkan kolom hari/pertemuan kas baru. Simbol pada kolom: <b>(Kosong)</b> = Belum Bayar, <b>½</b> = Bayar Setengah/Sebagian, dan <b>✓</b> = Bayar Lunas. Klik pada sel anggota untuk memperbarui status pembayaran.</p>
+              <p class="font-bold text-nu-900">1. Tabel Checklist Kas Anggota (Kolom Tanggal/Hari/Bulan/Tahun)</p>
+              <p class="mt-1">Bendahara & Admin dapat menambahkan kolom tanggal kas baru. Simbol pada kolom: <b>(Kosong)</b> = Belum Bayar, <b>&frac12;</b> = Bayar Setengah/Sebagian, dan <b>&#10003;</b> = Bayar Lunas. Klik pada sel anggota untuk memperbarui status pembayaran.</p>
             </div>
             <div class="p-3.5 bg-amber-50 rounded-xl border border-amber-100">
               <p class="font-bold text-amber-900">2. Cetak ID Card / KTA Ukuran Standar (8,56 cm × 5,4 cm)</p>
