@@ -23,8 +23,9 @@
   <!-- jsPDF & html2canvas -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <!-- Motion One (Lightweight Hardware-Accelerated Motion Library) -->
-  <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
+  <!-- GSAP & ScrollTrigger -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -73,6 +74,17 @@
     }
     .motion-btn:active:not(:disabled) {
       transform: scale(0.97);
+    }
+
+    /* GSAP Word Reveal Helpers */
+    .gsap-word-wrap {
+      display: inline-block;
+      overflow: hidden;
+      vertical-align: bottom;
+    }
+    .gsap-word {
+      display: inline-block;
+      will-change: transform, opacity;
     }
 
     @keyframes modalPopIn {
@@ -413,7 +425,7 @@
   <div id="print-area" class="hidden"></div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz_ceLFsGBpQ9ykauhagxjBRICCoexh9-UVXBLF4YTr4q8q-hoYtc-ni_JN-dMVtiJJ4g/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxoXsUJLFfzy7J7lceS8C5ytXMSVV1u_5SG3b-eyOcsFvHjEHrVnbx5zn1myvaZTG3U/exec";
 
     const STATE = {
       token: localStorage.getItem('SIMO_SESSION_TOKEN') || '',
@@ -429,43 +441,118 @@
     const DEFAULT_LOGO = 'https://cdn.phototourl.com/anon/2026-12-01-9d463d06-eea6-4a62-bae4-a0833c98bd40.jpg';
 
     // =========================================================================
-    // MOTION ENGINE (ANIMASI MASUK CARD STAGGER & HOVER INTERAKTIF)
+    // GSAP + SCROLLTRIGGER MOTION ENGINE (JUDUL MUNCUL PER KATA SAAT DISCROLL)
     // =========================================================================
+    if (window.gsap && window.ScrollTrigger) {
+      gsap.registerPlugin(ScrollTrigger);
+    }
+
+    function splitHeadingWords(el) {
+      if (!el || el.dataset.gsapSplitDone === '1') return;
+      el.dataset.gsapSplitDone = '1';
+
+      const walkNodes = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const text = node.nodeValue;
+          if (!text || !text.trim()) return;
+          const parts = text.split(/(\s+)/);
+          const frag = document.createDocumentFragment();
+          parts.forEach(part => {
+            if (/^\s+$/.test(part)) {
+              frag.appendChild(document.createTextNode(part));
+            } else if (part.length > 0) {
+              const wrap = document.createElement('span');
+              wrap.className = 'gsap-word-wrap';
+              const inner = document.createElement('span');
+              inner.className = 'gsap-word';
+              inner.textContent = part;
+              wrap.appendChild(inner);
+              frag.appendChild(wrap);
+            }
+          });
+          node.parentNode.replaceChild(frag, node);
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          if (node.tagName === 'I' || node.classList.contains('fa-solid') || node.classList.contains('fa-regular')) return;
+          Array.from(node.childNodes).forEach(walkNodes);
+        }
+      };
+
+      Array.from(el.childNodes).forEach(walkNodes);
+    }
+
     function animateViewMotion(containerEl = document.getElementById('main-content')) {
       if (!containerEl) return;
-      const cards = containerEl.querySelectorAll('.motion-card');
-      if (!cards.length) return;
 
-      if (window.Motion && typeof window.Motion.animate === 'function') {
-        const { animate, stagger } = window.Motion;
-        animate(
-          cards,
-          { opacity: [0, 1], y: [18, 0], scale: [0.985, 1] },
-          {
-            duration: 0.44,
-            delay: stagger(0.055, { startDelay: 0.03 }),
-            easing: [0.22, 1, 0.36, 1]
-          }
-        );
-      } else {
-        cards.forEach((el, i) => {
-          el.style.opacity = '0';
-          el.style.transform = 'translateY(14px)';
-          setTimeout(() => {
-            el.style.opacity = '1';
-            el.style.transform = 'translateY(0)';
-          }, 40 + i * 45);
+      if (window.ScrollTrigger) {
+        ScrollTrigger.getAll().forEach(t => {
+          if (!t.trigger || containerEl.contains(t.trigger)) t.kill();
         });
+      }
+
+      const cards = Array.from(containerEl.querySelectorAll('.motion-card'));
+      const headings = Array.from(containerEl.querySelectorAll('h1, h2, h3, h4'));
+
+      if (window.gsap) {
+        if (cards.length) {
+          gsap.fromTo(
+            cards,
+            { opacity: 0, y: 20, scale: 0.985 },
+            {
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              duration: 0.45,
+              stagger: 0.055,
+              ease: 'power3.out',
+              clearProps: 'transform'
+            }
+          );
+        }
+
+        headings.forEach(h => {
+          splitHeadingWords(h);
+          const words = h.querySelectorAll('.gsap-word');
+          if (!words.length) return;
+
+          if (window.ScrollTrigger) {
+            gsap.fromTo(
+              words,
+              { yPercent: 115, opacity: 0 },
+              {
+                yPercent: 0,
+                opacity: 1,
+                duration: 0.55,
+                stagger: 0.055,
+                ease: 'power3.out',
+                scrollTrigger: {
+                  trigger: h,
+                  start: 'top 94%',
+                  once: true
+                }
+              }
+            );
+          } else {
+            gsap.fromTo(
+              words,
+              { yPercent: 115, opacity: 0 },
+              { yPercent: 0, opacity: 1, duration: 0.5, stagger: 0.05, ease: 'power3.out' }
+            );
+          }
+        });
+
+        if (window.ScrollTrigger) {
+          setTimeout(() => ScrollTrigger.refresh(), 120);
+        }
       }
     }
 
     function animateSingleElement(el) {
       if (!el) return;
-      if (window.Motion && typeof window.Motion.animate === 'function') {
-        window.Motion.animate(
+      if (window.gsap) {
+        gsap.fromTo(
           el,
-          { opacity: [0, 1], y: [20, 0], scale: [0.97, 1] },
-          { duration: 0.45, easing: [0.22, 1, 0.36, 1] }
+          { opacity: 0, y: 18, scale: 0.97 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: 'power3.out', clearProps: 'transform' }
         );
       }
     }
@@ -528,38 +615,66 @@
       return s.split(' ')[0].split('T')[0];
     }
 
-    // Normalisasi label kolom kas (menghindari tanggal otomatis berubah jadi angka 2000/8000)
+    // Normalisasi label kolom kas agar tanggal, bulan, dan tahun tampil jelas
     function normalizePeriodeKey(val) {
       if (val === null || val === undefined) return '';
-      const s = String(val).trim();
+      let s = String(val).trim();
+      if (s.startsWith("'")) s = s.substring(1).trim();
       if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(s) || /^\d{4}-\d{2}-\d{2}T/.test(s)) {
         return s.split(' ')[0].split('T')[0];
+      }
+      // Tangani jika spreadsheet lama sempat menyimpan nomor seri tanggal (contoh: 46361 -> 2026-12-05)
+      if (/^\d{5}$/.test(s)) {
+        const serial = parseInt(s, 10);
+        if (serial >= 40000 && serial <= 65000) {
+          const utcMs = (serial - 25569) * 86400 * 1000;
+          const d = new Date(utcMs);
+          if (!isNaN(d.getTime())) {
+            const yy = d.getUTCFullYear();
+            const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+            const dd = String(d.getUTCDate()).padStart(2, '0');
+            return `${yy}-${mm}-${dd}`;
+          }
+        }
       }
       return s;
     }
 
     function formatPeriodeHeaderDisplay(col) {
       const clean = normalizePeriodeKey(col);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-        const parts = clean.split('-');
-        const blnNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-        const tgl = parts[2];
-        const bln = blnNames[parseInt(parts[1], 10) - 1] || parts[1];
-        const thn = parts[0];
+      const blnNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+      // Jika ada format YYYY-MM-DD (misal: "2026-12-05" atau "2026-12-05 (Rutinan)")
+      const matchFull = clean.match(/^(\d{4})-(\d{2})-(\d{2})(?:\s*(.*))?$/);
+      if (matchFull) {
+        const thn = matchFull[1];
+        const bln = blnNames[parseInt(matchFull[2], 10) - 1] || matchFull[2];
+        const tgl = matchFull[3];
+        const extra = (matchFull[4] || '').trim();
         return `<div class="leading-tight">
           <div class="text-[11px] font-extrabold text-nu-900">${tgl} ${bln} ${thn}</div>
-          <div class="text-[9px] font-mono text-gray-500 font-normal">${clean}</div>
+          <div class="text-[9px] font-mono text-gray-500 font-normal">${tgl}-${matchFull[2]}-${thn}${extra ? ' ' + extra : ''}</div>
         </div>`;
       }
-      if (/^\d{4}-\d{2}$/.test(clean)) {
-        const parts = clean.split('-');
-        const blnNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        const bln = blnNames[parseInt(parts[1], 10) - 1] || parts[1];
+
+      // Jika format YYYY-MM
+      const matchMonth = clean.match(/^(\d{4})-(\d{2})$/);
+      if (matchMonth) {
+        const bln = blnNames[parseInt(matchMonth[2], 10) - 1] || matchMonth[2];
         return `<div class="leading-tight">
-          <div class="text-[11px] font-extrabold text-nu-900">${bln} ${parts[0]}</div>
+          <div class="text-[11px] font-extrabold text-nu-900">${bln} ${matchMonth[1]}</div>
           <div class="text-[9px] font-mono text-gray-500 font-normal">${clean}</div>
         </div>`;
       }
+
+      // Jika data lama berbentuk angka 2000/8000, tampilkan jelas nominal & labelnya
+      if (/^\d+$/.test(clean)) {
+        return `<div class="leading-tight">
+          <div class="text-[11px] font-extrabold text-nu-900">Kas Rp ${Number(clean).toLocaleString('id-ID')}</div>
+          <div class="text-[9px] text-amber-700 font-normal">Periode Lama</div>
+        </div>`;
+      }
+
       return `<div class="font-extrabold text-[11px] text-nu-900">${clean}</div>`;
     }
 
@@ -3902,7 +4017,6 @@
         return;
       }
 
-      // Normalisasi & gabungkan kolom unik agar tidak duplikat tanggal
       const columns = [];
       rawColumns.forEach(c => {
         const cleanCol = normalizePeriodeKey(c);
@@ -3924,7 +4038,7 @@
       });
 
       const headerCols = columns.map(col => `
-        <th class="p-2.5 text-center border-l border-nu-200 min-w-[105px] whitespace-nowrap">
+        <th class="p-2.5 text-center border-l border-nu-200 min-w-[115px] whitespace-nowrap">
           ${formatPeriodeHeaderDisplay(col)}
           <button onclick="hapusKolomKasPeriode('${col.replace(/'/g, "\\'")}')" title="Hapus kolom ${col}" class="text-[9px] text-red-600 hover:underline font-normal mt-0.5 block mx-auto">
             [hapus]
@@ -3998,7 +4112,7 @@
           <div>
             <label class="font-bold block mb-1">Pilih Tanggal, Bulan & Tahun Kas *</label>
             <input type="date" id="new-kas-col-date" required value="${today}" class="w-full p-2.5 border rounded-xl font-bold text-sm">
-            <p class="text-[11px] text-gray-500 mt-1">Kolom tanggal lengkap (Hari/Tanggal/Bulan/Tahun) akan ditambahkan di sebelah kanan tabel checklist seluruh anggota.</p>
+            <p class="text-[11px] text-gray-500 mt-1">Kolom tanggal lengkap (Tanggal, Bulan & Tahun) akan ditambahkan di sebelah kanan tabel checklist seluruh anggota.</p>
           </div>
           <div>
             <label class="font-bold block mb-1">Keterangan Tambahan (Opsional)</label>
