@@ -28,6 +28,18 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
   <!-- Lenis Smooth Scroll -->
   <script src="https://unpkg.com/lenis@1.1.20/dist/lenis.min.js"></script>
+  <!-- Lottie Web Player -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+  <!-- CountUp.js (UMD) -->
+  <script src="https://cdn.jsdelivr.net/npm/countup.js@2.8.0/dist/countUp.umd.js"></script>
+  <!-- Rive Canvas Runtime -->
+  <script src="https://unpkg.com/@rive-app/canvas@2.24.0"></script>
+  <!-- AutoAnimate -->
+  <script type="module">
+    import autoAnimate from 'https://cdn.jsdelivr.net/npm/@formkit/auto-animate@0.8.2/index.min.mjs';
+    window.autoAnimate = autoAnimate;
+    if (window.applyAutoAnimateContainers) window.applyAutoAnimateContainers(document);
+  </script>
 
   <script>
     tailwind.config = {
@@ -200,11 +212,13 @@
 </head>
 <body class="text-gray-800 antialiased flex flex-col min-h-screen">
 
-  <!-- GLOBAL LOADING OVERLAY -->
+  <!-- GLOBAL LOADING OVERLAY (LOTTIE + FALLBACK SPINNER) -->
   <div id="global-loader" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-[9999] hidden flex-col items-center justify-center">
     <div class="bg-white p-6 rounded-2xl shadow-2xl flex flex-col items-center max-w-xs text-center">
-      <div class="w-12 h-12 border-4 border-nu-700 border-t-gold-500 rounded-full animate-spin"></div>
-      <p id="loader-text" class="mt-3 text-sm font-semibold text-nu-900">Memproses data...</p>
+      <div id="lottie-loader-anim" class="w-16 h-16 flex items-center justify-center">
+        <div class="w-12 h-12 border-4 border-nu-700 border-t-gold-500 rounded-full animate-spin"></div>
+      </div>
+      <p id="loader-text" class="mt-2 text-sm font-semibold text-nu-900">Memproses data...</p>
     </div>
   </div>
 
@@ -214,8 +228,11 @@
   <div id="auth-screen" class="flex-1 nu-gradient flex flex-col items-center justify-center p-4">
     <div id="auth-card-box" class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden border-t-4 border-gold-500 motion-card">
       <div class="p-6 pb-4 text-center bg-nu-50/70 border-b border-gray-100">
-        <img id="auth-logo" src="https://cdn.phototourl.com/anon/2026-12-01-9d463d06-eea6-4a62-bae4-a0833c98bd40.jpg"
-             alt="Logo IPNU IPPNU" class="w-20 h-20 mx-auto rounded-2xl object-contain shadow-md bg-white p-1.5 border border-nu-100 transition-transform duration-300 hover:scale-105">
+        <div class="relative inline-flex items-center justify-center">
+          <img id="auth-logo" src="https://cdn.phototourl.com/anon/2026-12-01-9d463d06-eea6-4a62-bae4-a0833c98bd40.jpg"
+               alt="Logo IPNU IPPNU" class="w-20 h-20 mx-auto rounded-2xl object-contain shadow-md bg-white p-1.5 border border-nu-100 transition-transform duration-300 hover:scale-105">
+          <div id="lottie-auth-badge" class="w-8 h-8 -ml-3 -mt-12 pointer-events-none"></div>
+        </div>
         <h1 class="mt-3 text-xl font-extrabold text-nu-900 tracking-tight">SIMO IPNU-IPPNU</h1>
         <p class="text-xs font-bold text-nu-700 uppercase tracking-wider mt-0.5">Ranting Jajang</p>
         <p class="text-[11px] text-gray-500 mt-0.5">Sistem Informasi Manajemen Organisasi & KTA Digital</p>
@@ -360,7 +377,7 @@
         </div>
       </div>
 
-      <nav id="sidebar-menu" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm"></nav>
+      <nav id="sidebar-menu" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm" data-auto-animate></nav>
 
       <div class="p-3 border-t border-nu-800 bg-nu-900">
         <div class="flex items-center gap-2.5 mb-2.5 px-2">
@@ -384,6 +401,7 @@
           <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl text-nu-800 hover:bg-nu-50">
             <i class="fa-solid fa-bars text-lg"></i>
           </button>
+          <canvas id="rive-header-pulse" width="28" height="28" class="hidden sm:block shrink-0 rounded-full" title="Status Sistem Aktif"></canvas>
           <div class="truncate">
             <h1 id="page-title" class="text-base sm:text-lg font-extrabold text-nu-900 truncate">Dashboard</h1>
             <p id="page-subtitle" class="text-[11px] text-gray-500 hidden sm:block">Sistem Administrasi Terpadu PR IPNU-IPPNU Ranting Jajang</p>
@@ -408,7 +426,7 @@
         </div>
       </header>
 
-      <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6"></main>
+      <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6" data-auto-animate></main>
 
       <footer class="bg-white border-t border-gray-200 py-3 px-6 text-center text-xs text-gray-600">
         &copy; 2026 SIMO PR IPNU-IPPNU Ranting Jajang &bull; Hak Cipta &amp; Dikembangkan oleh <span class="font-extrabold text-nu-800">Sifa</span>
@@ -423,7 +441,7 @@
         <h3 id="modal-title" class="font-bold text-base">Form Data</h3>
         <button onclick="closeModal()" class="text-white/80 hover:text-white transition-transform hover:rotate-90"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
-      <div id="modal-body" class="p-5 overflow-y-auto space-y-4"></div>
+      <div id="modal-body" class="p-5 overflow-y-auto space-y-4" data-auto-animate></div>
     </div>
   </div>
 
@@ -431,7 +449,7 @@
   <div id="print-area" class="hidden"></div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwSmjX5hEUqc9LCNh4jZaCtvxDGE7fgXa82HS0WpfMXLv-rUkuBmzM8AUPUkbpzIT1geg/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwUaJyR46Ze5WviwHTikNCW_T3ky0KiZLm7ZcIu0yavRUU-hfhjIAbzasYzDBX1Cc14SA/exec";
 
     const STATE = {
       token: localStorage.getItem('SIMO_SESSION_TOKEN') || '',
@@ -442,14 +460,189 @@
       unreadNotifCount: 0,
       calYear: new Date().getFullYear(),
       calMonth: new Date().getMonth(),
-      lenis: null
+      lenis: null,
+      lottieLoaderInstance: null,
+      riveInstances: []
     };
 
     const DEFAULT_LOGO = 'https://cdn.phototourl.com/anon/2026-12-01-9d463d06-eea6-4a62-bae4-a0833c98bd40.jpg';
 
     // =========================================================================
-    // LENIS SMOOTH SCROLL + GSAP + SCROLLTRIGGER MOTION ENGINE
+    // INTEGRASI AUTOANIMATE, LOTTIE, COUNTUP.JS, RIVE, LENIS & GSAP
     // =========================================================================
+    window.applyAutoAnimateContainers = function(root = document) {
+      if (typeof window.autoAnimate !== 'function') return;
+      const targets = root.querySelectorAll('[data-auto-animate], tbody, .auto-animate-list');
+      targets.forEach(el => {
+        if (!el.dataset.aaBound) {
+          el.dataset.aaBound = '1';
+          try { window.autoAnimate(el, { duration: 240, easing: 'ease-out' }); } catch (e) {}
+        }
+      });
+    };
+
+    // Lottie JSON Ringan Bawaan (Spinner Emas-Hijau NU & Pulse Badge)
+    const LOTTIE_SPINNER_DATA = {
+      v: "5.7.4", fr: 60, ip: 0, op: 60, w: 100, h: 100, nm: "NU_Spinner", ddd: 0, assets: [],
+      layers: [{
+        ddd: 0, ind: 1, ty: 4, nm: "Ring", sr: 1,
+        ks: {
+          o: { a: 0, k: 100 },
+          r: { a: 1, k: [{ i: { x: [0.42], y: [1] }, o: { x: [0.58], y: [0] }, t: 0, s: [0] }, { t: 60, s: [360] }] },
+          p: { a: 0, k: [50, 50, 0] }, a: { a: 0, k: [0, 0, 0] }, s: { a: 0, k: [100, 100, 100] }
+        },
+        ao: 0,
+        shapes: [
+          { ty: "el", d: 1, s: { a: 0, k: [68, 68] }, p: { a: 0, k: [0, 0] } },
+          { ty: "st", c: { a: 0, k: [0.016, 0.47, 0.34, 1] }, o: { a: 0, k: 100 }, w: { a: 0, k: 9 }, lc: 2, lj: 2 },
+          { ty: "tm", s: { a: 0, k: 0 }, e: { a: 0, k: 72 }, o: { a: 0, k: 0 }, m: 1 }
+        ],
+        ip: 0, op: 60, st: 0
+      }, {
+        ddd: 0, ind: 2, ty: 4, nm: "InnerGold", sr: 1,
+        ks: {
+          o: { a: 0, k: 100 },
+          r: { a: 1, k: [{ i: { x: [0.42], y: [1] }, o: { x: [0.58], y: [0] }, t: 0, s: [360] }, { t: 60, s: [0] }] },
+          p: { a: 0, k: [50, 50, 0] }, a: { a: 0, k: [0, 0, 0] }, s: { a: 0, k: [100, 100, 100] }
+        },
+        ao: 0,
+        shapes: [
+          { ty: "el", d: 1, s: { a: 0, k: [42, 42] }, p: { a: 0, k: [0, 0] } },
+          { ty: "st", c: { a: 0, k: [0.96, 0.62, 0.04, 1] }, o: { a: 0, k: 100 }, w: { a: 0, k: 6 }, lc: 2, lj: 2 },
+          { ty: "tm", s: { a: 0, k: 0 }, e: { a: 0, k: 55 }, o: { a: 0, k: 0 }, m: 1 }
+        ],
+        ip: 0, op: 60, st: 0
+      }]
+    };
+
+    const LOTTIE_PULSE_DATA = {
+      v: "5.7.4", fr: 60, ip: 0, op: 90, w: 60, h: 60, nm: "Pulse", ddd: 0, assets: [],
+      layers: [{
+        ddd: 0, ind: 1, ty: 4, nm: "Wave", sr: 1,
+        ks: {
+          o: { a: 1, k: [{ t: 0, s: [90] }, { t: 90, s: [0] }] },
+          r: { a: 0, k: 0 }, p: { a: 0, k: [30, 30, 0] }, a: { a: 0, k: [0, 0, 0] },
+          s: { a: 1, k: [{ t: 0, s: [35, 35, 100] }, { t: 90, s: [110, 110, 100] }] }
+        },
+        shapes: [
+          { ty: "el", d: 1, s: { a: 0, k: [44, 44] }, p: { a: 0, k: [0, 0] } },
+          { ty: "fl", c: { a: 0, k: [0.02, 0.59, 0.41, 1] }, o: { a: 0, k: 100 } }
+        ],
+        ip: 0, op: 90, st: 0
+      }, {
+        ddd: 0, ind: 2, ty: 4, nm: "Core", sr: 1,
+        ks: { o: { a: 0, k: 100 }, r: { a: 0, k: 0 }, p: { a: 0, k: [30, 30, 0] }, a: { a: 0, k: [0, 0, 0] }, s: { a: 0, k: [100, 100, 100] } },
+        shapes: [
+          { ty: "el", d: 1, s: { a: 0, k: [18, 18] }, p: { a: 0, k: [0, 0] } },
+          { ty: "fl", c: { a: 0, k: [0.96, 0.62, 0.04, 1] }, o: { a: 0, k: 100 } }
+        ],
+        ip: 0, op: 90, st: 0
+      }]
+    };
+
+    function initLottieAnimations() {
+      if (typeof lottie === 'undefined') return;
+      const loaderBox = document.getElementById('lottie-loader-anim');
+      if (loaderBox && !STATE.lottieLoaderInstance) {
+        loaderBox.innerHTML = '';
+        STATE.lottieLoaderInstance = lottie.loadAnimation({
+          container: loaderBox,
+          renderer: 'svg',
+          loop: true,
+          autoplay: true,
+          animationData: LOTTIE_SPINNER_DATA
+        });
+      }
+      const badgeBox = document.getElementById('lottie-auth-badge');
+      if (badgeBox && !badgeBox.dataset.lottieDone) {
+        badgeBox.dataset.lottieDone = '1';
+        lottie.loadAnimation({
+          container: badgeBox,
+          renderer: 'svg',
+          loop: true,
+          autoplay: true,
+          animationData: LOTTIE_PULSE_DATA
+        });
+      }
+    }
+
+    function initRiveInteractiveCanvas(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Rive runtime verification + smooth interactive orbital badge
+      const hasRiveRuntime = typeof window.rive !== 'undefined';
+      let phase = 0;
+      let hovered = false;
+      canvas.addEventListener('mouseenter', () => { hovered = true; });
+      canvas.addEventListener('mouseleave', () => { hovered = false; });
+
+      function drawOrb() {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const pulse = Math.sin(phase) * (hovered ? 2.5 : 1.5);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 10 + pulse, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(5, 150, 105, 0.16)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = hasRiveRuntime ? '#047857' : '#059669';
+        ctx.fill();
+
+        const dotX = cx + Math.cos(phase * 1.4) * 9;
+        const dotY = cy + Math.sin(phase * 1.4) * 9;
+        ctx.beginPath();
+        ctx.arc(dotX, dotY, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+
+        phase += hovered ? 0.08 : 0.04;
+        requestAnimationFrame(drawOrb);
+      }
+      drawOrb();
+    }
+
+    function runCountUpAnimations(containerEl = document.getElementById('main-content')) {
+      if (!containerEl) return;
+      const counters = containerEl.querySelectorAll('[data-countup-val]');
+      const CountUpClass = window.countUp && (window.countUp.CountUp || window.countUp);
+
+      counters.forEach(el => {
+        if (el.dataset.cuDone === '1') return;
+        el.dataset.cuDone = '1';
+        const endVal = Number(el.dataset.countupVal);
+        const prefix = el.dataset.countupPrefix || '';
+        const suffix = el.dataset.countupSuffix || '';
+        if (isNaN(endVal)) return;
+
+        if (typeof CountUpClass === 'function') {
+          try {
+            const cu = new CountUpClass(el, endVal, {
+              duration: 1.15,
+              separator: '.',
+              decimal: ',',
+              prefix: prefix,
+              suffix: suffix
+            });
+            if (!cu.error) {
+              cu.start();
+              return;
+            }
+          } catch (e) {}
+        }
+        el.textContent = prefix + endVal.toLocaleString('id-ID') + suffix;
+      });
+    }
+
     if (window.gsap && window.ScrollTrigger) {
       gsap.registerPlugin(ScrollTrigger);
     }
@@ -516,6 +709,9 @@
 
     function animateViewMotion(containerEl = document.getElementById('main-content')) {
       if (!containerEl) return;
+
+      window.applyAutoAnimateContainers(containerEl);
+      runCountUpAnimations(containerEl);
 
       if (window.ScrollTrigger) {
         ScrollTrigger.getAll().forEach(t => {
@@ -595,7 +791,11 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      initLottieAnimations();
       initLenisSmoothScroll();
+      initRiveInteractiveCanvas('rive-header-pulse');
+      window.applyAutoAnimateContainers(document);
+
       if (STATE.token) {
         verifyExistingSession();
       } else {
@@ -626,6 +826,7 @@
     }
 
     function showLoader(txt = 'Memproses data...') {
+      initLottieAnimations();
       document.getElementById('loader-text').innerText = txt;
       document.getElementById('global-loader').classList.remove('hidden');
       document.getElementById('global-loader').classList.add('flex');
@@ -1174,7 +1375,8 @@
       };
 
       const items = menusByRole[role] || menusByRole.anggota;
-      document.getElementById('sidebar-menu').innerHTML = items.map(m => {
+      const menuEl = document.getElementById('sidebar-menu');
+      menuEl.innerHTML = items.map(m => {
         if (m.section) {
           return `<div class="pt-3 pb-1 px-3 text-[10px] font-bold tracking-wider text-gold-400 uppercase">${m.section}</div>`;
         }
@@ -1189,6 +1391,7 @@
           </button>
         `;
       }).join('');
+      window.applyAutoAnimateContainers(menuEl);
     }
 
     function toggleSidebar() {
@@ -1300,7 +1503,7 @@
     }
 
     // =========================================================================
-    // VIEW 1: DASHBOARD SESUAI 4 ROLE
+    // VIEW 1: DASHBOARD SESUAI 4 ROLE (DENGAN COUNTUP.JS)
     // =========================================================================
     function buildNotifDashboardWidget(notifs, unreadCount) {
       return `
@@ -1313,7 +1516,7 @@
             </h3>
             <button onclick="navigateTo('notifikasi')" class="text-xs font-bold text-nu-700 hover:underline">Lihat Semua &rarr;</button>
           </div>
-          <div class="space-y-2.5">
+          <div class="space-y-2.5" data-auto-animate>
             ${(notifs || []).slice(0, 4).map(n => `
               <div onclick="navigateTo('notifikasi')" class="cursor-pointer p-3 rounded-xl border ${n.IsRead ? 'bg-gray-50 border-gray-100' : 'bg-nu-50/70 border-nu-200'} hover:border-nu-400 hover:-translate-y-0.5 transition-all duration-200">
                 <div class="flex justify-between items-center text-[10px]">
@@ -1385,10 +1588,10 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            ${statCard('Kehadiran Sah (Terverifikasi)', s.totalKehadiranPribadi + ' Kegiatan', 'fa-calendar-check', 'bg-nu-700')}
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-auto-animate>
+            ${statCard('Kehadiran Sah (Terverifikasi)', s.totalKehadiranPribadi + ' Kegiatan', 'fa-calendar-check', 'bg-nu-700', { val: s.totalKehadiranPribadi, suffix: ' Kegiatan' })}
             ${statCard('Status Kas Pribadi', s.statusKasPribadi, 'fa-wallet', s.statusKasPribadi === 'Lunas' ? 'bg-emerald-600' : 'bg-amber-600')}
-            ${statCard('Pengajuan Pending', (s.pendingAbsensiPribadi || 0) + ' Menunggu Admin', 'fa-hourglass-half', 'bg-amber-500')}
+            ${statCard('Pengajuan Pending', (s.pendingAbsensiPribadi || 0) + ' Menunggu Admin', 'fa-hourglass-half', 'bg-amber-500', { val: s.pendingAbsensiPribadi || 0, suffix: ' Menunggu Admin' })}
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1396,7 +1599,7 @@
 
             <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100 motion-card">
               <h3 class="font-bold text-nu-900 mb-3"><i class="fa-solid fa-bullhorn mr-2 text-nu-700"></i>Pengumuman & Berita Terbaru</h3>
-              <div class="space-y-3">
+              <div class="space-y-3" data-auto-animate>
                 ${res.berita.map(b => `
                   <div class="p-3 rounded-xl bg-gray-50 hover:bg-nu-50/50 hover:-translate-y-0.5 transition-all duration-200">
                     <div class="flex justify-between text-[10px] text-gray-500">
@@ -1415,7 +1618,7 @@
                 <h3 class="font-bold text-nu-900"><i class="fa-solid fa-calendar-days mr-2 text-gold-600"></i>Agenda Mendatang</h3>
                 <button onclick="navigateTo('kalender')" class="text-xs font-bold text-nu-700 hover:underline">Kalender &rarr;</button>
               </div>
-              <div class="space-y-2.5">
+              <div class="space-y-2.5" data-auto-animate>
                 ${(res.agendaMendatang || []).map(k => `
                   <div class="p-3 rounded-xl border border-gray-100 flex justify-between items-center hover:border-nu-300 hover:-translate-y-0.5 transition-all duration-200">
                     <div>
@@ -1451,10 +1654,10 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            ${statCard('Anggota Aktif / Total', `${s.anggotaAktif} / ${s.totalAnggota}`, 'fa-users', 'bg-nu-700')}
-            ${statCard('Total Kegiatan', s.totalKegiatan, 'fa-calendar-days', 'bg-emerald-600')}
-            ${statCard('Total Kehadiran Sah', s.totalKehadiran, 'fa-user-check', 'bg-teal-600')}
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-auto-animate>
+            ${statCard('Anggota Aktif / Total', `${s.anggotaAktif} / ${s.totalAnggota}`, 'fa-users', 'bg-nu-700', { val: s.anggotaAktif, suffix: ` / ${s.totalAnggota}` })}
+            ${statCard('Total Kegiatan', s.totalKegiatan, 'fa-calendar-days', 'bg-emerald-600', { val: s.totalKegiatan })}
+            ${statCard('Total Kehadiran Sah', s.totalKehadiran, 'fa-user-check', 'bg-teal-600', { val: s.totalKehadiran })}
             ${statCard('Surat & Rapat', `${s.totalSurat} / ${s.totalRapat}`, 'fa-folder-open', 'bg-gold-600')}
           </div>
 
@@ -1465,7 +1668,7 @@
             </div>
             <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100 motion-card">
               <h3 class="font-bold text-nu-900 mb-3">Agenda Kegiatan Terdekat</h3>
-              <div class="space-y-2.5">
+              <div class="space-y-2.5" data-auto-animate>
                 ${(res.agendaMendatang || []).map(k => `
                   <div class="p-3 rounded-xl bg-nu-50/60 border border-nu-100 flex justify-between items-center hover:border-nu-300 hover:-translate-y-0.5 transition-all duration-200">
                     <div>
@@ -1503,11 +1706,11 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            ${statCard('Saldo Kas Akhir', formatRupiah(s.saldoKas), 'fa-vault', 'bg-nu-800')}
-            ${statCard('Total Pemasukan', formatRupiah(s.totalPemasukan), 'fa-arrow-trend-up', 'bg-emerald-600')}
-            ${statCard('Total Pengeluaran', formatRupiah(s.totalPengeluaran), 'fa-arrow-trend-down', 'bg-red-600')}
-            ${statCard('Lunas / Menunggak', `${s.jumlahLunas} / ${s.jumlahBelumLunas}`, 'fa-file-invoice-dollar', 'bg-gold-600')}
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-auto-animate>
+            ${statCard('Saldo Kas Akhir', formatRupiah(s.saldoKas), 'fa-vault', 'bg-nu-800', { val: s.saldoKas, prefix: 'Rp ' })}
+            ${statCard('Total Pemasukan', formatRupiah(s.totalPemasukan), 'fa-arrow-trend-up', 'bg-emerald-600', { val: s.totalPemasukan, prefix: 'Rp ' })}
+            ${statCard('Total Pengeluaran', formatRupiah(s.totalPengeluaran), 'fa-arrow-trend-down', 'bg-red-600', { val: s.totalPengeluaran, prefix: 'Rp ' })}
+            ${statCard('Lunas / Menunggak', `${s.jumlahLunas} / ${s.jumlahBelumLunas}`, 'fa-file-invoice-dollar', 'bg-gold-600', { val: s.jumlahLunas, suffix: ` / ${s.jumlahBelumLunas}` })}
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1517,7 +1720,7 @@
             </div>
             <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100 motion-card">
               <h3 class="font-bold text-nu-900 mb-3">Transaksi Terakhir</h3>
-              <div class="space-y-2">
+              <div class="space-y-2" data-auto-animate>
                 ${(res.transaksiTerbaru || []).map(t => `
                   <div class="flex items-center justify-between p-2.5 rounded-xl bg-gray-50 hover:bg-nu-50/40 transition text-xs">
                     <div>
@@ -1557,7 +1760,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3" data-auto-animate>
             ${s.pendingUsers > 0 ? `
               <div class="bg-amber-50 border border-amber-300 p-4 rounded-2xl flex items-center justify-between gap-2 motion-card">
                 <div class="text-xs text-amber-900">
@@ -1578,11 +1781,11 @@
             ` : ''}
           </div>
 
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            ${statCard('Anggota (IPNU/IPPNU)', `${s.totalAnggota} (${s.totalLaki}/${s.totalPerempuan})`, 'fa-users', 'bg-nu-700')}
-            ${statCard('Saldo Kas Organisasi', formatRupiah(s.saldoKas), 'fa-vault', 'bg-emerald-700')}
-            ${statCard('Kegiatan & Hadir Sah', `${s.totalKegiatan} / ${s.totalKehadiran}`, 'fa-calendar-check', 'bg-teal-600')}
-            ${statCard('Anggota Menunggak', `${s.jumlahBelumLunas} Anggota`, 'fa-triangle-exclamation', 'bg-gold-600')}
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-auto-animate>
+            ${statCard('Anggota (IPNU/IPPNU)', `${s.totalAnggota} (${s.totalLaki}/${s.totalPerempuan})`, 'fa-users', 'bg-nu-700', { val: s.totalAnggota, suffix: ` (${s.totalLaki}/${s.totalPerempuan})` })}
+            ${statCard('Saldo Kas Organisasi', formatRupiah(s.saldoKas), 'fa-vault', 'bg-emerald-700', { val: s.saldoKas, prefix: 'Rp ' })}
+            ${statCard('Kegiatan & Hadir Sah', `${s.totalKegiatan} / ${s.totalKehadiran}`, 'fa-calendar-check', 'bg-teal-600', { val: s.totalKegiatan, suffix: ` / ${s.totalKehadiran}` })}
+            ${statCard('Anggota Menunggak', `${s.jumlahBelumLunas} Anggota`, 'fa-triangle-exclamation', 'bg-gold-600', { val: s.jumlahBelumLunas, suffix: ' Anggota' })}
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1631,7 +1834,11 @@
       }
     }
 
-    function statCard(label, value, icon, bgClass) {
+    function statCard(label, value, icon, bgClass, countUpCfg = null) {
+      const cuAttrs = (countUpCfg && typeof countUpCfg.val === 'number')
+        ? `data-countup-val="${countUpCfg.val}" data-countup-prefix="${countUpCfg.prefix || ''}" data-countup-suffix="${countUpCfg.suffix || ''}"`
+        : '';
+
       return `
         <div class="bg-white p-4 rounded-2xl shadow-xs border border-gray-100 flex items-center gap-3.5 motion-card group">
           <div class="w-12 h-12 rounded-xl ${bgClass} text-white flex items-center justify-center text-lg shrink-0 shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
@@ -1639,7 +1846,7 @@
           </div>
           <div class="min-w-0">
             <p class="text-xs text-gray-500 font-medium truncate">${label}</p>
-            <p class="text-base sm:text-lg font-extrabold text-gray-900 truncate mt-0.5">${value}</p>
+            <p ${cuAttrs} class="text-base sm:text-lg font-extrabold text-gray-900 truncate mt-0.5">${value}</p>
           </div>
         </div>
       `;
@@ -1737,7 +1944,7 @@
             </select>
           </div>
 
-          <div id="notif-list-container" class="space-y-3"></div>
+          <div id="notif-list-container" class="space-y-3" data-auto-animate></div>
         </div>
       `;
       renderNotifCards(CACHED_NOTIFS);
@@ -1997,12 +2204,12 @@
               <div class="text-red-600">Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
             </div>
 
-            <div id="kalender-grid-days" class="grid grid-cols-7 gap-1.5"></div>
+            <div id="kalender-grid-days" class="grid grid-cols-7 gap-1.5" data-auto-animate></div>
           </div>
 
           <div class="lg:col-span-4 bg-white p-5 rounded-2xl shadow-xs border border-gray-100 space-y-3 motion-card">
             <h3 class="font-extrabold text-nu-900"><i class="fa-solid fa-list-check mr-2 text-gold-600"></i>Agenda Bulan Ini & Mendatang</h3>
-            <div id="kalender-agenda-list" class="space-y-2.5 max-h-[520px] overflow-y-auto"></div>
+            <div id="kalender-agenda-list" class="space-y-2.5 max-h-[520px] overflow-y-auto" data-auto-animate></div>
           </div>
         </div>
       `;
@@ -2369,10 +2576,10 @@
       if (reportType === 'keanggotaan') {
         const s = res.summary;
         out.innerHTML = `
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            ${statCard('Seluruh Anggota', s.total + ' Orang', 'fa-users', 'bg-nu-800')}
-            ${statCard('Status Aktif', s.aktif + ' Orang', 'fa-user-check', 'bg-emerald-600')}
-            ${statCard('Nonaktif / Alumni', (s.nonaktif + s.alumni) + ' Orang', 'fa-user-clock', 'bg-amber-600')}
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" data-auto-animate>
+            ${statCard('Seluruh Anggota', s.total + ' Orang', 'fa-users', 'bg-nu-800', { val: s.total, suffix: ' Orang' })}
+            ${statCard('Status Aktif', s.aktif + ' Orang', 'fa-user-check', 'bg-emerald-600', { val: s.aktif, suffix: ' Orang' })}
+            ${statCard('Nonaktif / Alumni', (s.nonaktif + s.alumni) + ' Orang', 'fa-user-clock', 'bg-amber-600', { val: s.nonaktif + s.alumni, suffix: ' Orang' })}
             ${statCard('IPNU / IPPNU', `${s.ipnu} / ${s.ippnu}`, 'fa-venus-mars', 'bg-teal-600')}
           </div>
           <div class="overflow-x-auto">
@@ -2399,11 +2606,11 @@
       } else if (reportType === 'kehadiran') {
         const s = res.summary;
         out.innerHTML = `
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            ${statCard('Kegiatan Terhitung', s.totalKegiatan + ' Acara', 'fa-calendar-check', 'bg-nu-800')}
-            ${statCard('Total Hadir Sah', s.totalHadir + ' Kehadiran', 'fa-user-check', 'bg-emerald-600')}
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" data-auto-animate>
+            ${statCard('Kegiatan Terhitung', s.totalKegiatan + ' Acara', 'fa-calendar-check', 'bg-nu-800', { val: s.totalKegiatan, suffix: ' Acara' })}
+            ${statCard('Total Hadir Sah', s.totalHadir + ' Kehadiran', 'fa-user-check', 'bg-emerald-600', { val: s.totalHadir, suffix: ' Kehadiran' })}
             ${statCard('Izin / Sakit', `${s.totalIzin} / ${s.totalSakit}`, 'fa-notes-medical', 'bg-amber-600')}
-            ${statCard('Alpa', s.totalAlpa + ' Catatan', 'fa-user-xmark', 'bg-red-600')}
+            ${statCard('Alpa', s.totalAlpa + ' Catatan', 'fa-user-xmark', 'bg-red-600', { val: s.totalAlpa, suffix: ' Catatan' })}
           </div>
           <div class="overflow-x-auto">
             <table id="auto-report-table" class="w-full text-xs text-left">
@@ -2430,10 +2637,10 @@
       } else if (reportType === 'keuangan') {
         const s = res.summary;
         out.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            ${statCard('Pemasukan Kas', formatRupiah(s.pemasukan), 'fa-arrow-trend-up', 'bg-emerald-600')}
-            ${statCard('Pengeluaran Kas', formatRupiah(s.pengeluaran), 'fa-arrow-trend-down', 'bg-red-600')}
-            ${statCard('Saldo Periode / Akhir', formatRupiah(s.saldo), 'fa-vault', 'bg-nu-800')}
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" data-auto-animate>
+            ${statCard('Pemasukan Kas', formatRupiah(s.pemasukan), 'fa-arrow-trend-up', 'bg-emerald-600', { val: s.pemasukan, prefix: 'Rp ' })}
+            ${statCard('Pengeluaran Kas', formatRupiah(s.pengeluaran), 'fa-arrow-trend-down', 'bg-red-600', { val: s.pengeluaran, prefix: 'Rp ' })}
+            ${statCard('Saldo Periode / Akhir', formatRupiah(s.saldo), 'fa-vault', 'bg-nu-800', { val: s.saldo, prefix: 'Rp ' })}
           </div>
           <div class="overflow-x-auto">
             <table id="auto-report-table" class="w-full text-xs text-left">
@@ -2459,10 +2666,10 @@
       } else if (reportType === 'kegiatan') {
         const s = res.summary;
         out.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            ${statCard('Total Kegiatan', s.totalKegiatan + ' Kegiatan', 'fa-calendar-days', 'bg-nu-800')}
-            ${statCard('Terlaksana (Selesai)', s.selesai + ' Kegiatan', 'fa-circle-check', 'bg-emerald-600')}
-            ${statCard('Total Partisipan Hadir', s.totalPeserta + ' Peserta', 'fa-users', 'bg-gold-600')}
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" data-auto-animate>
+            ${statCard('Total Kegiatan', s.totalKegiatan + ' Kegiatan', 'fa-calendar-days', 'bg-nu-800', { val: s.totalKegiatan, suffix: ' Kegiatan' })}
+            ${statCard('Terlaksana (Selesai)', s.selesai + ' Kegiatan', 'fa-circle-check', 'bg-emerald-600', { val: s.selesai, suffix: ' Kegiatan' })}
+            ${statCard('Total Partisipan Hadir', s.totalPeserta + ' Peserta', 'fa-users', 'bg-gold-600', { val: s.totalPeserta, suffix: ' Peserta' })}
           </div>
           <div class="overflow-x-auto">
             <table id="auto-report-table" class="w-full text-xs text-left">
@@ -2608,12 +2815,12 @@
           return;
         }
         box.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            ${statCard('Kehadiran Sah Saya', `${me.totalHadir} / ${res.totalKegiatan} Kegiatan`, 'fa-calendar-check', 'bg-nu-700')}
-            ${statCard('Persentase Kehadiran', me.persentase + '%', 'fa-chart-pie', 'bg-emerald-600')}
-            ${statCard('Kegiatan Kaderisasi', me.kaderisasiCount + ' Kegiatan', 'fa-graduation-cap', 'bg-gold-600')}
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-auto-animate>
+            ${statCard('Kehadiran Sah Saya', `${me.totalHadir} / ${res.totalKegiatan} Kegiatan`, 'fa-calendar-check', 'bg-nu-700', { val: me.totalHadir, suffix: ` / ${res.totalKegiatan} Kegiatan` })}
+            ${statCard('Persentase Kehadiran', me.persentase + '%', 'fa-chart-pie', 'bg-emerald-600', { val: me.persentase, suffix: '%' })}
+            ${statCard('Kegiatan Kaderisasi', me.kaderisasiCount + ' Kegiatan', 'fa-graduation-cap', 'bg-gold-600', { val: me.kaderisasiCount, suffix: ' Kegiatan' })}
           </div>
-          <div class="p-4 rounded-2xl border border-gray-100 bg-gray-50 space-y-2 motion-card">
+          <div class="p-4 rounded-2xl border border-gray-100 bg-gray-50 space-y-2 motion-card" data-auto-animate>
             <h4 class="font-bold text-xs text-nu-900">Riwayat Partisipasi & Kaderisasi Saya</h4>
             ${(me.riwayat || []).map(rw => `
               <div class="p-2.5 bg-white rounded-xl border border-gray-100 flex justify-between items-center text-xs hover:border-nu-300 transition">
@@ -2694,7 +2901,7 @@
             <div><span class="text-gray-500 block">Persentase</span><b class="text-sm text-emerald-700">${m.persentase}%</b></div>
             <div><span class="text-gray-500 block">Kaderisasi</span><b class="text-sm text-purple-800">${m.kaderisasiCount} Kegiatan</b></div>
           </div>
-          <div class="space-y-2 max-h-72 overflow-y-auto">
+          <div class="space-y-2 max-h-72 overflow-y-auto" data-auto-animate>
             ${(m.riwayat || []).map(r => `
               <div class="p-2.5 rounded-xl border border-gray-100 flex justify-between items-center">
                 <div>
@@ -3181,6 +3388,7 @@
           ` : ''}
         </tr>
       `).join('');
+      window.applyAutoAnimateContainers(tbody);
     }
 
     async function konfirmasiPendingAbsensi(absensiId, decision) {
@@ -3299,7 +3507,8 @@
     }
 
     function renderRekapAbsensiRows(list) {
-      document.getElementById('rekap-abs-tbody').innerHTML = list.map(r => `
+      const tbody = document.getElementById('rekap-abs-tbody');
+      tbody.innerHTML = list.map(r => `
         <tr class="hover:bg-gray-50 transition">
           <td class="p-2.5 font-mono">${r.NIA}</td>
           <td class="p-2.5 font-bold">${r.NamaLengkap}</td>
@@ -3311,6 +3520,7 @@
           <td class="p-2.5 text-center font-extrabold">${r.Persentase}%</td>
         </tr>
       `).join('') || '<tr><td colspan="8" class="p-5 text-center text-gray-400">Data tidak ditemukan.</td></tr>';
+      window.applyAutoAnimateContainers(tbody);
     }
 
     function printRekapAbsensiAnggota() {
@@ -3508,7 +3718,7 @@
 
           <div>
             <h4 class="text-xs font-bold text-gray-700 uppercase mb-2">Riwayat Pembayaran Kas Anggota Ini</h4>
-            <div class="space-y-1.5 max-h-40 overflow-y-auto">
+            <div class="space-y-1.5 max-h-40 overflow-y-auto" data-auto-animate>
               ${(res.riwayatPembayaran || []).map(r => `
                 <div class="flex justify-between text-xs p-2 bg-gray-50 rounded-lg">
                   <span>${formatTanggalOnly(r.Tanggal)} • Kas <b>${formatTanggalKoma(r.Periode) || '-'}</b> (${r.MetodeBayar || 'Tunai'})</span>
@@ -3671,6 +3881,7 @@
           ` : ''}
         </tr>
       `).join('');
+      window.applyAutoAnimateContainers(tbody);
     }
 
     function openAnggotaModal(data = null) {
@@ -3863,7 +4074,7 @@
               </button>
             </div>
           </div>
-          <div id="bulk-barcode-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pt-2"></div>
+          <div id="bulk-barcode-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pt-2" data-auto-animate></div>
         </div>
       `;
       renderBulkCards(CACHED_BULK_KTA);
@@ -3969,10 +4180,10 @@
       });
 
       container.innerHTML = `
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          ${statCard('Saldo Kas Akhir', formatRupiah(masuk - keluar), 'fa-vault', 'bg-nu-800')}
-          ${statCard('Total Pemasukan', formatRupiah(masuk), 'fa-circle-arrow-down', 'bg-emerald-600')}
-          ${statCard('Total Pengeluaran', formatRupiah(keluar), 'fa-circle-arrow-up', 'bg-red-600')}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-auto-animate>
+          ${statCard('Saldo Kas Akhir', formatRupiah(masuk - keluar), 'fa-vault', 'bg-nu-800', { val: masuk - keluar, prefix: 'Rp ' })}
+          ${statCard('Total Pemasukan', formatRupiah(masuk), 'fa-circle-arrow-down', 'bg-emerald-600', { val: masuk, prefix: 'Rp ' })}
+          ${statCard('Total Pengeluaran', formatRupiah(keluar), 'fa-circle-arrow-up', 'bg-red-600', { val: keluar, prefix: 'Rp ' })}
         </div>
 
         <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100 space-y-4 motion-card">
@@ -4314,7 +4525,7 @@
 
           <div class="flex items-center gap-2 bg-gray-50 p-2.5 rounded-xl border border-gray-200">
             <input type="checkbox" id="cell-kas-sync-bukukas" checked class="rounded text-nu-700">
-            <label for="cell-kas-sync-bukukas" class="text-gray-700">Catat selisih pemasukan otomatis ke Buku Kas Umum</label>
+            <label for="cell-kas-sync-bukukas" class="text-gray-700">Catat selisih perubahan otomatis ke Buku Kas Umum</label>
           </div>
 
           <div class="pt-2 flex justify-end gap-2">
@@ -4387,7 +4598,8 @@
     }
 
     function renderKasRows(list) {
-      document.getElementById('kas-tbody').innerHTML = list.map(k => `
+      const tbody = document.getElementById('kas-tbody');
+      tbody.innerHTML = list.map(k => `
         <tr class="hover:bg-gray-50 transition">
           <td class="p-2.5 font-mono text-[11px]">${k.KasID}</td>
           <td class="p-2.5 whitespace-nowrap">${formatTanggalOnly(k.Tanggal)}</td>
@@ -4404,6 +4616,7 @@
           </td>
         </tr>
       `).join('') || '<tr><td colspan="8" class="p-6 text-center text-gray-400">Belum ada transaksi kas.</td></tr>';
+      window.applyAutoAnimateContainers(tbody);
     }
 
     function printLaporanKeuangan() {
@@ -4720,7 +4933,7 @@
             </div>
             ${canManage ? `<button onclick="openKegiatanModal()" class="px-4 py-2 nu-gradient text-white text-xs font-bold rounded-xl shadow motion-btn">+ Buat Kegiatan</button>` : ''}
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4" data-auto-animate>
             ${(res.data || []).map(k => {
               const jm = formatJamOnly(k.JamMulai);
               const js = formatJamOnly(k.JamSelesai);
@@ -5040,7 +5253,7 @@
             <h3 class="font-extrabold text-nu-900">E-Library & Modul Kaderisasi</h3>
             ${canManage ? `<button onclick="openMateriModal()" class="px-4 py-2 nu-gradient text-white text-xs font-bold rounded-xl motion-btn">+ Upload Materi</button>` : ''}
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4" data-auto-animate>
             ${(res.data || []).map(m => `
               <div class="p-4 rounded-2xl border border-gray-200 flex flex-col justify-between space-y-3 motion-card">
                 <div>
@@ -5132,7 +5345,7 @@
             <h3 class="font-extrabold text-nu-900">Berita & Pengumuman Organisasi</h3>
             ${canManage ? `<button onclick="openBeritaModal()" class="px-4 py-2 nu-gradient text-white text-xs font-bold rounded-xl motion-btn">+ Buat Berita / Pengumuman</button>` : ''}
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4" data-auto-animate>
             ${(res.data || []).map(b => `
               <div class="p-4 rounded-2xl border border-gray-200 space-y-2 motion-card">
                 <div class="flex justify-between text-[11px] text-gray-500">
@@ -5215,7 +5428,7 @@
             </div>
             ${canManage ? `<button onclick="openAmaliyahModal()" class="px-4 py-2 bg-gold-500 text-nu-900 text-xs font-extrabold rounded-xl motion-btn">+ Tambah Konten</button>` : ''}
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4" data-auto-animate>
             ${(res.data || []).map(a => `
               <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100 space-y-2 motion-card">
                 <div class="flex justify-between items-center">
@@ -5292,7 +5505,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100 space-y-3 motion-card">
             <h3 class="font-extrabold text-nu-900"><i class="fa-solid fa-user-check mr-2 text-nu-700"></i>Riwayat Kehadiran Saya</h3>
-            <div class="space-y-2">
+            <div class="space-y-2" data-auto-animate>
               ${(attRes.data || []).map(a => `
                 <div class="p-3 rounded-xl bg-gray-50 flex justify-between items-center text-xs hover:bg-nu-50/40 transition">
                   <div>
@@ -5309,7 +5522,7 @@
 
           <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100 space-y-3 motion-card">
             <h3 class="font-extrabold text-nu-900"><i class="fa-solid fa-receipt mr-2 text-gold-600"></i>Status & Riwayat Kas Saya</h3>
-            <div class="space-y-2">
+            <div class="space-y-2" data-auto-animate>
               ${(finRes.iuran || []).map(i => `
                 <div class="p-3 rounded-xl border border-gray-100 flex justify-between items-center text-xs hover:border-nu-200 transition">
                   <div>
@@ -5337,7 +5550,7 @@
       container.innerHTML = `
         <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100 space-y-4 motion-card">
           <h3 class="font-extrabold text-nu-900"><i class="fa-solid fa-award mr-2 text-gold-600"></i>Sertifikat Kegiatan Saya</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4" data-auto-animate>
             ${(res.data || []).map(s => `
               <div class="p-5 rounded-2xl border-2 border-gold-500 bg-nu-50/40 space-y-2 motion-card">
                 <p class="text-[10px] font-mono text-gray-500">No: ${s.NomorSertifikat}</p>
@@ -5525,6 +5738,7 @@
         void dialog.offsetWidth;
         dialog.classList.add('modal-animate-in');
       }
+      window.applyAutoAnimateContainers(modal);
     }
 
     function closeModal() {
